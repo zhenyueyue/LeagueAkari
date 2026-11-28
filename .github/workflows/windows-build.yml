@@ -59,8 +59,24 @@ jobs:
       - name: Rebuild better-sqlite3 for Electron
         shell: pwsh
         run: |
-          node scripts/clear-electron-rebuild-metadata.cjs
+          # The published package ships prebuilds/win32-x64.node, and binding.gyp
+          # turns the target into type "none" unless force_build=1. @electron/rebuild
+          # without that flag exits 0 and leaves build/Release empty.
+          # node-gyp 13 recognizes Visual Studio 18 on windows-latest; the copy
+          # bundled with better-sqlite3 (11.x) does not.
+          npm install --global node-gyp@13.1.0
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $nodeGyp = Join-Path (npm prefix -g) "node_modules/node-gyp/bin/node-gyp.js"
+          $env:npm_config_runtime = 'electron'
+          $env:npm_config_target = '43.2.0'
+          $env:npm_config_disturl = 'https://electronjs.org/headers'
+          $env:npm_config_arch = 'x64'
+          $env:npm_config_force_build = '1'
+          $env:npm_config_node_host_binary = 'electron'
+          Push-Location node_modules/better-sqlite3
+          node $nodeGyp rebuild --release --force_build=1 --runtime=electron --target=43.2.0 --arch=x64 --dist-url=https://electronjs.org/headers --node_host_binary=electron
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
           node scripts/verify-better-sqlite3-electron-abi.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

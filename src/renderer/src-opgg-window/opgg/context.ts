@@ -50,6 +50,7 @@ import {
   toOpggMayhemAugmentsViewModel
 } from './champion-data-view-model'
 import { hasItemsSets, useLoadout } from './utils/loadout'
+import { resolveChampionDataTierSelection } from './utils/source-tier'
 
 // 对齐 auto champ config (暂定)
 const AUTO_CHAMP_CONFIG_GAME_MODE_MAP: Record<string, string> = {
@@ -122,6 +123,7 @@ export type OpggContext = {
   position: Ref<PositionType>
   region: Ref<RegionType>
   tier: Ref<TierType>
+  filterTier: Readonly<Ref<string>>
   version: Ref<string | null>
   queueKeeper: Readonly<QueueKeeper>
 
@@ -240,6 +242,18 @@ export function provideOpgg() {
   }
 
   const preferredSource = computed(() => championDataStore.settings.preferredSource)
+  const filterTier = computed(() => {
+    const capability = getChampionDataCapability(
+      preferredSource.value,
+      toChampionDataMode(mode.value)
+    )
+    return resolveChampionDataTierSelection({
+      capabilityTierValues: capability?.tierValues,
+      persistedTier: String(tier.value),
+      rememberedTier: sourceTiers.value[preferredSource.value],
+      requestedTier: undefined
+    }).queryTier
+  })
   const savedMode = championDataStore.settings.preferences.mode
   const mode = ref<ModeType>(resolveSupportedMode(preferredSource.value, savedMode))
   const position = ref<PositionType>(
@@ -247,6 +261,7 @@ export function provideOpgg() {
   )
   const region = ref<RegionType>(championDataStore.settings.preferences.region)
   const tier = ref<TierType>(String(championDataStore.settings.preferences.tier))
+  const sourceTiers = ref<Partial<Record<ChampionDataSourceId, string>>>({})
   const version = ref<string | null>(null)
 
   const championId = ref<number | null>(null)
@@ -361,10 +376,17 @@ export function provideOpgg() {
       const targetSource = opts.source ?? preferredSource.value
       const targetMode = opts.mode ?? mode.value
       const targetRegion = opts.region ?? region.value
-      const targetTier = opts.tier ?? tier.value
       let targetChampionId = opts.championId ?? championId.value
       let targetPosition = opts.position ?? position.value
       const capability = getChampionDataCapability(targetSource, toChampionDataMode(targetMode))
+      const tierSelection = capability
+        ? resolveChampionDataTierSelection({
+            capabilityTierValues: capability.tierValues,
+            persistedTier: String(tier.value),
+            rememberedTier: sourceTiers.value[targetSource],
+            requestedTier: opts.tier === undefined ? undefined : String(opts.tier)
+          })
+        : null
 
       if (!capability) {
         effectiveSource.value = null
@@ -412,7 +434,9 @@ export function provideOpgg() {
         ...(capability.filters.includes('position')
           ? { position: toChampionDataPosition(targetPosition) }
           : {}),
-        ...(capability.filters.includes('tier') ? { tier: targetTier } : {}),
+        ...(capability.filters.includes('tier') && tierSelection
+          ? { tier: tierSelection.queryTier }
+          : {}),
         ...(capability.filters.includes('patch') && nextVersion ? { patch: nextVersion } : {})
       }
 
@@ -481,7 +505,11 @@ export function provideOpgg() {
       version.value = nextVersion
       region.value = targetRegion
       mode.value = targetMode
-      tier.value = targetTier
+      if (tierSelection?.rememberForSource) {
+        sourceTiers.value = { ...sourceTiers.value, [targetSource]: tierSelection.queryTier }
+      } else if (tierSelection) {
+        tier.value = tierSelection.queryTier
+      }
       position.value = targetPosition
       championId.value = targetChampionId
       if (shouldShowChampionList) currentTab.value = 'champions'
@@ -563,6 +591,13 @@ export function provideOpgg() {
   }
 
   const changeTier = async (tier0: TierType) => {
+    const capability = getChampionDataCapability(
+      preferredSource.value,
+      toChampionDataMode(mode.value)
+    )
+    if (capability?.tierValues?.length) {
+      sourceTiers.value = { ...sourceTiers.value, [preferredSource.value]: String(tier0) }
+    }
     await update({ tier: tier0 })
   }
 
@@ -640,7 +675,9 @@ export function provideOpgg() {
       [
         championDataStore.settings.preferredSource,
         championDataStore.availability.sources.opgg.enabled,
-        championDataStore.availability.sources.qq101.enabled
+        championDataStore.availability.sources.qq101.enabled,
+        championDataStore.availability.sources.aramkit.enabled,
+        championDataStore.availability.sources.arammayhem.enabled
       ] as const,
     ([source], [previousSource]) => {
       if (sourceChangeInProgress) return
@@ -808,7 +845,7 @@ export function provideOpgg() {
             position: position0,
             mode: mode0,
             region: region.value,
-            tier: tier.value
+            tier: filterTier.value
           })
         }
       }
@@ -830,6 +867,7 @@ export function provideOpgg() {
     position,
     region,
     tier,
+    filterTier,
     version,
     queueKeeper,
 

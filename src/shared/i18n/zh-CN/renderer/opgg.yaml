@@ -23,6 +23,8 @@ opgg:
     sources:
       opgg: OP.GG
       qq101: 101 国服
+      aramkit: ARAMKit
+      arammayhem: ARAMMayhem
     modes:
       ranked: 排位
       classic: 经典模式
@@ -61,6 +63,7 @@ opgg:
       me: 中东
     tiers:
       all: 全部段位
+      high: 高分段
       ibsg: 黄金 -
       gold_plus: 黄金 +
       platinum_plus: 铂金 +

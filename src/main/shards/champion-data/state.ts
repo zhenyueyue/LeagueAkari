@@ -35,7 +35,9 @@ export class ChampionDataState {
     preferredSource: 'opgg',
     sources: {
       opgg: { enabled: true },
-      qq101: { enabled: false }
+      qq101: { enabled: false },
+      aramkit: { enabled: true },
+      arammayhem: { enabled: true }
     }
   }
   lastEffectiveSource: ChampionDataSourceId | null = null

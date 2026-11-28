@@ -29,4 +29,15 @@ describe('champion data capabilities', () => {
     expect(supportsChampionDataFeature('qq101', 'classic', 'champion-overview')).toBe(true)
     expect(supportsChampionDataFeature('qq101', 'classic', 'champion-summary')).toBe(false)
   })
+
+  it('advertises only the Mayhem sections each added source publishes', () => {
+    expect(getChampionDataCapability('aramkit', 'ranked')).toBeNull()
+    expect(getChampionDataCapability('arammayhem', 'aram')).toBeNull()
+    expect(getChampionDataCapability('aramkit', 'aram_mayhem')?.tierValues).toEqual(['all', 'high'])
+    expect(supportsChampionDataFeature('aramkit', 'aram_mayhem', 'item-builds')).toBe(true)
+    expect(supportsChampionDataFeature('aramkit', 'aram_mayhem', 'rune-pages')).toBe(false)
+    expect(supportsChampionDataFeature('arammayhem', 'aram_mayhem', 'augment-overview')).toBe(true)
+    expect(supportsChampionDataFeature('arammayhem', 'aram_mayhem', 'item-builds')).toBe(false)
+    expect(supportsChampionDataFeature('arammayhem', 'aram_mayhem', 'rune-pages')).toBe(false)
+  })
 })

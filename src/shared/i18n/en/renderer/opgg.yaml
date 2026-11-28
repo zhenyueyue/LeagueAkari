@@ -23,6 +23,8 @@ opgg:
     sources:
       opgg: OP.GG
       qq101: 101 (CN)
+      aramkit: ARAMKit
+      arammayhem: ARAMMayhem
     modes:
       ranked: Ranked
       classic: Classic
@@ -61,6 +63,7 @@ opgg:
       me: Middle East
     tiers:
       all: All Tiers
+      high: High bracket
       ibsg: Gold -
       gold_plus: Gold +
       platinum_plus: Platinum +

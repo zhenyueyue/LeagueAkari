@@ -6,6 +6,10 @@ import {
   type ChampionDataSourceId,
   type Qq101MayhemInput,
   type Qq101RankedDetailsInput,
+  adaptAramKitDetails,
+  adaptAramKitOverview,
+  adaptAramMayhemDetails,
+  adaptAramMayhemOverview,
   adaptOpggChampionDetails,
   adaptOpggChampionOverview,
   adaptOpggMayhemDetails,
@@ -19,6 +23,11 @@ import {
   toQq101Position,
   toQq101Tier
 } from '@shared/data-adapter/champion-data'
+import type {
+  AramKitDataset,
+  AramKitHttpApiAxiosHelper
+} from '@shared/http-api-axios-helper/aramkit'
+import type { AramMayhemHttpApiAxiosHelper } from '@shared/http-api-axios-helper/arammayhem'
 import type { OpggHttpApiAxiosHelper } from '@shared/http-api-axios-helper/opgg'
 import type { Qq101HttpApiAxiosHelper, Qq101RiftQuery } from '@shared/http-api-axios-helper/qq101'
 import type { PositionType, RegionType, TierType } from '@shared/types/opgg'
@@ -42,7 +51,9 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
   constructor(
     private readonly _logger: AkariLogger,
     private readonly _opggApi: OpggHttpApiAxiosHelper,
-    private readonly _qq101Api: Qq101HttpApiAxiosHelper
+    private readonly _qq101Api: Qq101HttpApiAxiosHelper,
+    private readonly _aramkitApi: AramKitHttpApiAxiosHelper,
+    private readonly _aramMayhemApi: AramMayhemHttpApiAxiosHelper
   ) {}
 
   private async _resolveOpggVersion(query: ChampionDataQuery, options: ChampionDataLoadOptions) {
@@ -73,19 +84,26 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
     query: ChampionDataQuery,
     options: ChampionDataLoadOptions = {}
   ) {
-    if (source === 'opgg') {
-      if (query.mode === 'aram_mayhem') return []
-      const response = await this._opggApi.getVersions(
-        (query.region ?? 'global') as RegionType,
-        query.mode,
-        options
-      )
-      return response.data.data
+    switch (source) {
+      case 'opgg': {
+        if (query.mode === 'aram_mayhem') return []
+        const response = await this._opggApi.getVersions(
+          (query.region ?? 'global') as RegionType,
+          query.mode,
+          options
+        )
+        return response.data.data
+      }
+      case 'qq101': {
+        if (query.mode === 'classic') return []
+        const patches = await this._qq101Api.getPatches(options)
+        return patches.map((patch) => patch.name)
+      }
+      case 'aramkit':
+        return (await this._aramkitApi.getVersions(options)).map((version) => version.version)
+      case 'arammayhem':
+        return (await this._aramMayhemApi.getIndex(options)).patches.map((patch) => patch.patch)
     }
-
-    if (query.mode === 'classic') return []
-    const patches = await this._qq101Api.getPatches(options)
-    return patches.map((patch) => patch.name)
   }
 
   async loadOverview(
@@ -93,9 +111,16 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
     query: ChampionDataQuery,
     options: ChampionDataLoadOptions = {}
   ) {
-    return source === 'opgg'
-      ? this._loadOpggOverview(query, options)
-      : this._loadQq101Overview(query, options)
+    switch (source) {
+      case 'opgg':
+        return this._loadOpggOverview(query, options)
+      case 'qq101':
+        return this._loadQq101Overview(query, options)
+      case 'aramkit':
+        return this._loadAramkitOverview(query, options)
+      case 'arammayhem':
+        return this._loadAramMayhemOverview(query, options)
+    }
   }
 
   async loadDetails(
@@ -104,9 +129,71 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
     championId: number,
     options: ChampionDataLoadOptions = {}
   ) {
-    return source === 'opgg'
-      ? this._loadOpggDetails(query, championId, options)
-      : this._loadQq101Details(query, championId, options)
+    switch (source) {
+      case 'opgg':
+        return this._loadOpggDetails(query, championId, options)
+      case 'qq101':
+        return this._loadQq101Details(query, championId, options)
+      case 'aramkit':
+        return this._loadAramkitDetails(query, championId, options)
+      case 'arammayhem':
+        return this._loadAramMayhemDetails(query, championId, options)
+    }
+  }
+
+  private _aramKitDataset(query: ChampionDataQuery): AramKitDataset {
+    return String(query.tier) === 'high' ? 'high' : 'all'
+  }
+
+  private async _loadAramkitOverview(
+    query: ChampionDataQuery,
+    options: ChampionDataLoadOptions
+  ): Promise<ChampionDataOverview> {
+    const dataset = this._aramKitDataset(query)
+    const [champions, augments] = await Promise.allSettled([
+      this._aramkitApi.getChampionRankings(query.patch, dataset, options),
+      this._aramkitApi.getAugmentRankings(query.patch, dataset, options)
+    ])
+    if (champions.status === 'rejected') throw champions.reason
+    this._logPartialFailure('ARAMKit augments', augments)
+    return adaptAramKitOverview({
+      version: champions.value.version,
+      dataDate: champions.value.dataDate,
+      champions: champions.value.rows,
+      ...(augments.status === 'fulfilled' ? { augments: augments.value.rows } : {})
+    })
+  }
+
+  private async _loadAramkitDetails(
+    query: ChampionDataQuery,
+    championId: number,
+    options: ChampionDataLoadOptions
+  ): Promise<ChampionDataDetails | null> {
+    const result = await this._aramkitApi.getChampionDetail(
+      query.patch,
+      this._aramKitDataset(query),
+      championId,
+      options
+    )
+    return result ? adaptAramKitDetails(result.detail, result.version, result.dataDate) : null
+  }
+
+  private async _loadAramMayhemOverview(
+    query: ChampionDataQuery,
+    options: ChampionDataLoadOptions
+  ): Promise<ChampionDataOverview> {
+    return adaptAramMayhemOverview(await this._aramMayhemApi.loadBundle(query.patch, options))
+  }
+
+  private async _loadAramMayhemDetails(
+    query: ChampionDataQuery,
+    championId: number,
+    options: ChampionDataLoadOptions
+  ): Promise<ChampionDataDetails | null> {
+    return adaptAramMayhemDetails(
+      await this._aramMayhemApi.loadBundle(query.patch, options),
+      championId
+    )
   }
 
   private async _loadOpggOverview(

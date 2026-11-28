@@ -164,6 +164,8 @@ const columns: DataTableColumns<OpggChampionItem> = [
       let tierText: string
       if (!row.average_stats) {
         tierText = '-'
+      } else if (row.average_stats.tier_label) {
+        tierText = row.average_stats.tier_label
       } else if (row.average_stats.tier === 0) {
         tierText = 'OP'
       } else if (row.average_stats.tier) {
@@ -172,7 +174,15 @@ const columns: DataTableColumns<OpggChampionItem> = [
         tierText = '-'
       }
 
-      return <span class={getTierTextColorClass(row.average_stats?.tier)}>{tierText}</span>
+      return (
+        <span
+          class={getTierTextColorClass(
+            row.average_stats?.tier ?? row.average_stats?.tier_data.tier
+          )}
+        >
+          {tierText}
+        </span>
+      )
     }
   },
   {

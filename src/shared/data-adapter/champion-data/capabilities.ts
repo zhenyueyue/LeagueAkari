@@ -9,6 +9,11 @@ export interface ChampionDataModeCapability {
   mode: ChampionDataMode
   filters: readonly ChampionDataFilter[]
   features: readonly ChampionDataFeature[]
+  /**
+   * Rank values this mode actually accepts. When set, the window uses these options instead of the
+   * OP.GG tier list and keeps the selection off the persisted ranked tier.
+   */
+  tierValues?: readonly string[]
 }
 
 const STANDARD_BUILD_FEATURES = [
@@ -88,6 +93,29 @@ export const CHAMPION_DATA_CAPABILITIES: Readonly<
         'synergy-overview',
         'synergies'
       ]
+    }
+  ],
+  aramkit: [
+    {
+      mode: 'aram_mayhem',
+      filters: ['patch', 'tier'],
+      tierValues: ['all', 'high'],
+      features: [
+        'champion-overview',
+        'champion-summary',
+        'champion-augments',
+        'augment-overview',
+        'summoner-spells',
+        'ability-builds',
+        'item-builds'
+      ]
+    }
+  ],
+  arammayhem: [
+    {
+      mode: 'aram_mayhem',
+      filters: ['patch'],
+      features: ['champion-overview', 'champion-summary', 'champion-augments', 'augment-overview']
     }
   ]
 }

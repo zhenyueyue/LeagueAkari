@@ -8,7 +8,7 @@
         :options="sourceOptions"
         :value="preferredSource"
         :title="t('opgg.filters.source')"
-        class="w-22!"
+        class="w-32!"
         :consistent-menu-width="false"
         :disabled="isLoading"
         @update:value="changeSource"
@@ -89,7 +89,7 @@
         size="small"
         :placeholder="t('opgg.filters.rankTier')"
         :options="tierOptions"
-        :value="tier"
+        :value="filterTier"
         @update:value="changeTier"
         :render-label="renderLabel"
         class="w-0! flex-1"
@@ -133,6 +133,7 @@
 
 <script setup lang="tsx">
 import {
+  championDataSourceHome,
   useModeOptions,
   usePositionOptions,
   useRegionOptions,
@@ -142,6 +143,7 @@ import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
 import { useAkariResourceProvider } from '@renderer-shared/providers/akari-resource'
 import { useChampionDataStore } from '@renderer-shared/shards/champion-data/store'
 import {
+  CHAMPION_DATA_SOURCE_IDS,
   type ChampionDataFilter,
   type ChampionDataMode,
   getChampionDataCapability
@@ -163,7 +165,7 @@ const {
   mode,
   versions,
   version,
-  tier,
+  filterTier,
   position,
   region,
   isLoading,
@@ -183,7 +185,7 @@ const isSettingsShow = ref(false)
 
 const { modeOptions } = useModeOptions(preferredSource)
 const { regionOptions } = useRegionOptions()
-const { tierOptions } = useTierOptions()
+const { tierOptions } = useTierOptions(preferredSource, mode)
 const { positionOptions } = usePositionOptions()
 
 const versionOptions = computed(() =>
@@ -191,7 +193,7 @@ const versionOptions = computed(() =>
 )
 
 const sourceOptions = computed(() =>
-  (['opgg', 'qq101'] as const).map((source) => ({
+  CHAMPION_DATA_SOURCE_IDS.map((source) => ({
     label: t(`opgg.filters.sources.${source}`),
     value: source,
     disabled: !championDataStore.availability.sources[source].enabled
@@ -205,9 +207,7 @@ const capability = computed(() =>
 const supportsFilter = (filter: ChampionDataFilter) =>
   capability.value?.filters.includes(filter) ?? false
 
-const sourceHomeUrl = computed(() =>
-  preferredSource.value === 'qq101' ? 'https://101.qq.com' : 'https://op.gg'
-)
+const sourceHomeUrl = computed(() => championDataSourceHome(preferredSource.value))
 
 const sourceHomeTitle = computed(() =>
   t('opgg.filters.openSource', {

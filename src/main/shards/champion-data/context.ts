@@ -14,17 +14,26 @@ import type { ChampionDataSettings, ChampionDataState } from './state'
 export const CHAMPION_DATA_MAIN_NAMESPACE = 'champion-data-main'
 export const CHAMPION_DATA_OPGG_FEATURE_GATE = 'champion-data.source.opgg'
 export const CHAMPION_DATA_QQ101_FEATURE_GATE = 'champion-data.source.qq101'
+export const CHAMPION_DATA_ARAMKIT_FEATURE_GATE = 'champion-data.source.aramkit'
+export const CHAMPION_DATA_ARAMMAYHEM_FEATURE_GATE = 'champion-data.source.arammayhem'
 
 export function resolveChampionDataSourceGateAvailability(options: {
   opggConfigured: boolean
   qq101Configured: boolean
   opggEnabled: boolean
   qq101Enabled: boolean
+  aramkitConfigured?: boolean
+  aramkitEnabled?: boolean
+  arammayhemConfigured?: boolean
+  arammayhemEnabled?: boolean
 }) {
-  if (!options.opggConfigured && !options.qq101Configured) {
-    return { opgg: true, qq101: true }
+  const legacyPublished = options.opggConfigured || options.qq101Configured
+  return {
+    opgg: legacyPublished ? options.opggEnabled : true,
+    qq101: legacyPublished ? options.qq101Enabled : true,
+    aramkit: options.aramkitConfigured ? Boolean(options.aramkitEnabled) : true,
+    arammayhem: options.arammayhemConfigured ? Boolean(options.arammayhemEnabled) : true
   }
-  return { opgg: options.opggEnabled, qq101: options.qq101Enabled }
 }
 
 export interface ChampionDataSourceLoader {

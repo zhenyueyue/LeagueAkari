@@ -1,4 +1,6 @@
-export type ChampionDataSourceId = 'opgg' | 'qq101'
+export const CHAMPION_DATA_SOURCE_IDS = ['opgg', 'qq101', 'aramkit', 'arammayhem'] as const
+
+export type ChampionDataSourceId = (typeof CHAMPION_DATA_SOURCE_IDS)[number]
 
 export type ChampionDataMode =
   'ranked' | 'classic' | 'aram' | 'aram_mayhem' | 'arena' | 'nexus_blitz' | 'urf'

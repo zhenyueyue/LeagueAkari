@@ -32,7 +32,7 @@
       >
         <NSelect
           size="small"
-          class="w-28!"
+          class="w-36!"
           :value="preferredSource"
           :options="sourceOptions"
           :consistent-menu-width="false"
@@ -82,6 +82,7 @@ import SettingsRow from '@renderer-shared/components/SettingsRow.vue'
 import SettingsSection from '@renderer-shared/components/SettingsSection.vue'
 import { useInstance } from '@renderer-shared/shards'
 import { useChampionDataStore } from '@renderer-shared/shards/champion-data/store'
+import { CHAMPION_DATA_SOURCE_IDS } from '@shared/data-adapter/champion-data'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { useOpggWindowStore } from '@renderer-shared/shards/window-manager/store'
 import { Close } from '@vicons/ionicons5'
@@ -102,7 +103,7 @@ const wm = useInstance(WindowManagerRenderer)
 const { flashPosition, preferredSource, changeSource, setFlashPosition } = useOpgg()
 
 const sourceOptions = computed(() =>
-  (['opgg', 'qq101'] as const).map((source) => ({
+  CHAMPION_DATA_SOURCE_IDS.map((source) => ({
     label: t(`opgg.filters.sources.${source}`),
     value: source,
     disabled: !championDataStore.availability.sources[source].enabled

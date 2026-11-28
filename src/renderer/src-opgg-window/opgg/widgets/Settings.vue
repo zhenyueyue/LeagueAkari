@@ -40,6 +40,16 @@
         />
       </SettingsRow>
       <SettingsRow
+        :label="t('opgg.view.settings.mayhemAugmentHint.label')"
+        :label-description="t('opgg.view.settings.mayhemAugmentHint.description')"
+      >
+        <NSwitch
+          size="small"
+          :value="championDataStore.settings.mayhemAugmentHintEnabled"
+          @update:value="setMayhemAugmentHintEnabled"
+        />
+      </SettingsRow>
+      <SettingsRow
         :label="t('opgg.view.settings.arammetaRoute.label')"
         :label-description="t('opgg.view.settings.arammetaRoute.description')"
       >
@@ -122,6 +132,10 @@ const arammetaRouteOptions = computed(() => [
 
 const setArammetaRouteOrder = (order: 'direct-first' | 'proxy-first') => {
   void championData.setArammetaRouteOrder(order)
+}
+
+const setMayhemAugmentHintEnabled = (enabled: boolean) => {
+  void championData.setMayhemAugmentHintEnabled(enabled)
 }
 
 const { flashPosition, preferredSource, changeSource, setFlashPosition } = useOpgg()

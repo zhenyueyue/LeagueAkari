@@ -56,6 +56,14 @@ export class ChampionDataRenderer implements IAkariShardInitDispose {
     return this._context.ipc.call(CHAMPION_DATA_MAIN_NAMESPACE, 'setArammetaRouteOrder', order)
   }
 
+  setMayhemAugmentHintEnabled(enabled: boolean) {
+    return this._context.ipc.call(
+      CHAMPION_DATA_MAIN_NAMESPACE,
+      'setMayhemAugmentHintEnabled',
+      enabled
+    )
+  }
+
   setPreferences(preferences: Partial<ChampionDataPreferences>) {
     return this._context.ipc.call(CHAMPION_DATA_MAIN_NAMESPACE, 'setPreferences', preferences)
   }

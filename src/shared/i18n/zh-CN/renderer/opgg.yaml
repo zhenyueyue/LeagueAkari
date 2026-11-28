@@ -78,13 +78,21 @@ opgg:
       button: 设置
   mayhemAugmentOffers:
     title: 海克斯选择
+    offered: 下面是当前提供的海克斯。
+    recommendations: 对局数据里没有这四张候选卡。下面是当前数据源里这个英雄较优的海克斯。
     winRate: 胜率 {{rate}}
+    pickRate: 选取率 {{rate}}
     trap: 陷阱海克斯
+    onTheCards: 候选
     games_one: '{{count}} 场'
     games_other: '{{count}} 场'
     noWinRate: 暂无胜率
     baseline: 英雄胜率 {{rate}}
     attribution: 'Data: AramMeta'
+    rarity:
+      silver: 白银
+      gold: 黄金
+      prismatic: 棱彩
   mayhemOverview:
     dataDate: 数据日期 {{date}}
     noDataToday: 当日暂无数据
@@ -134,6 +142,9 @@ opgg:
         description: arammeta.com 直连可以打开，走部分代理会失败。默认先直连，失败后再走应用代理。
         directFirst: 先直连，再代理
         proxyFirst: 先代理，再直连
+      mayhemAugmentHint:
+        label: 海克斯选择提示
+        description: 进入海克斯大乱斗的选择界面时自动弹出，选完后隐藏。默认开启。窗口置顶时可以盖住无边框全屏；独占全屏仍会挡住它。
       flashPosition:
         label: 闪现位置偏好
         description: 在设置召唤师技能时，放置闪现的位置

@@ -79,15 +79,22 @@ export type ChampionDataLoadResult<T> =
 export interface MayhemAugmentOfferCard {
   augmentId: number
   winRate: number | null
+  pickRate: number | null
   games: number | null
   trap: boolean
   source: ChampionDataSourceId | null
+  /** True when this augment is one of the live cards, or its name matched a card. */
+  offered: boolean
+  /** qq101 rarity: 1 silver, 2 gold, 3 prismatic. Null when the source has no rarity. */
+  rarityTier: number | null
 }
 
 export interface MayhemAugmentOffers {
   championId: number | null
   baselineWinRate: number | null
   source: ChampionDataSourceId | null
+  /** `offered` means the live client listed the cards. `recommendations` is the fallback list. */
+  mode: 'offered' | 'recommendations'
   offers: MayhemAugmentOfferCard[]
 }
 

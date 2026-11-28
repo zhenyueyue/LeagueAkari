@@ -11,6 +11,7 @@ import { makeAutoObservable, observableRef } from 'mobx'
 export class ChampionDataSettings {
   preferredSource: ChampionDataSourceId = 'opgg'
   arammetaRouteOrder: ArammetaRouteOrder = 'direct-first'
+  mayhemAugmentHintEnabled: boolean = true
   preferences: ChampionDataPreferences = {
     mode: 'ranked',
     position: 'top',
@@ -20,6 +21,10 @@ export class ChampionDataSettings {
 
   setPreferredSource(source: ChampionDataSourceId) {
     this.preferredSource = source
+  }
+
+  setMayhemAugmentHintEnabled(enabled: boolean) {
+    this.mayhemAugmentHintEnabled = enabled
   }
 
   setPreferences(preferences: ChampionDataPreferences) {

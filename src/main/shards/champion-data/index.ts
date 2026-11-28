@@ -92,6 +92,10 @@ export class ChampionDataMain implements IAkariShardInitDispose {
           default: this.settings.arammetaRouteOrder,
           schema: z.enum(['direct-first', 'proxy-first'])
         },
+        mayhemAugmentHintEnabled: {
+          default: this.settings.mayhemAugmentHintEnabled,
+          schema: z.boolean()
+        },
         preferences: { default: this.settings.preferences, schema: preferencesSchema }
       },
       this.settings
@@ -177,6 +181,7 @@ export class ChampionDataMain implements IAkariShardInitDispose {
     this._mobxUtils.propSync(ChampionDataMain.id, 'settings', this.settings, [
       'preferredSource',
       'arammetaRouteOrder',
+      'mayhemAugmentHintEnabled',
       'preferences'
     ])
     this._mobxUtils.propSync(ChampionDataMain.id, 'state', this.state, [

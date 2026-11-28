@@ -12,6 +12,7 @@ export const useChampionDataStore = defineStore('shard:champion-data-renderer', 
   const settings = shallowReactive({
     preferredSource: 'opgg' as ChampionDataSourceId,
     arammetaRouteOrder: 'direct-first' as 'direct-first' | 'proxy-first',
+    mayhemAugmentHintEnabled: true,
     preferences: {
       mode: 'ranked',
       position: 'top',

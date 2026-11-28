@@ -60,6 +60,9 @@ export class ChampionDataIpcHandlers {
         await settingService.set('arammetaRouteOrder', order)
       }
     )
+    this._ipc.onCall(namespace, 'setMayhemAugmentHintEnabled', async (_, enabled: boolean) => {
+      await settingService.set('mayhemAugmentHintEnabled', enabled)
+    })
     this._ipc.onCall(
       namespace,
       'setPreferences',

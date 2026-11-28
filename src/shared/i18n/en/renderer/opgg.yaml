@@ -78,13 +78,21 @@ opgg:
       button: Settings
   mayhemAugmentOffers:
     title: Hex selection
+    offered: These are the augments currently offered.
+    recommendations: The live client does not list the four cards. These are this champion's best augments from the selected source.
     winRate: 'Win rate {{rate}}'
+    pickRate: 'Pick rate {{rate}}'
     trap: Trap hex
+    onTheCards: On the cards
     games_one: '{{count}} game'
     games_other: '{{count}} games'
     noWinRate: No win rate
     baseline: 'Champion win rate {{rate}}'
     attribution: 'Data: AramMeta'
+    rarity:
+      silver: Silver
+      gold: Gold
+      prismatic: Prismatic
   mayhemOverview:
     dataDate: Data date {{date}}
     noDataToday: No data available for this date
@@ -134,6 +142,9 @@ opgg:
         description: arammeta.com opens on a direct connection and fails through some proxies. Try direct first, then the app proxy.
         directFirst: Direct, then proxy
         proxyFirst: Proxy, then direct
+      mayhemAugmentHint:
+        label: Mayhem pick hint
+        description: Show a pick hint when an ARAM Mayhem augment choice starts, then hide it. On by default. A pinned window can sit over borderless fullscreen; exclusive fullscreen still covers it.
       flashPosition:
         label: Flash Position Preference
         description: The position for Flash when setting summoner spells

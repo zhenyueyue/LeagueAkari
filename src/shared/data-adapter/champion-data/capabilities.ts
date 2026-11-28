@@ -117,6 +117,35 @@ export const CHAMPION_DATA_CAPABILITIES: Readonly<
       filters: ['patch'],
       features: ['champion-overview', 'champion-summary', 'champion-augments', 'augment-overview']
     }
+  ],
+  arammeta: [
+    {
+      mode: 'aram_mayhem',
+      filters: [],
+      features: [
+        'champion-overview',
+        'champion-summary',
+        'champion-augments',
+        'augment-overview',
+        'item-builds',
+        'summoner-spells',
+        'synergies'
+      ]
+    }
+  ],
+  haidoubang: [
+    {
+      mode: 'aram_mayhem',
+      filters: ['patch'],
+      features: [
+        'champion-overview',
+        'champion-summary',
+        'champion-augments',
+        'augment-overview',
+        'item-builds',
+        'summoner-spells'
+      ]
+    }
   ]
 }
 

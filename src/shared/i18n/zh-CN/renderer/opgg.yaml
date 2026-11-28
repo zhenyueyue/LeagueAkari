@@ -25,6 +25,8 @@ opgg:
       qq101: 101 国服
       aramkit: ARAMKit
       arammayhem: ARAMMayhem
+      arammeta: arammeta
+      haidoubang: 海斗榜
     modes:
       ranked: 排位
       classic: 经典模式
@@ -75,6 +77,15 @@ opgg:
       challenger: 王者
     settings:
       button: 设置
+  mayhemAugmentOffers:
+    title: 海克斯选择
+    winRate: 胜率 {{rate}}
+    trap: 陷阱海克斯
+    games_one: '{{count}} 场'
+    games_other: '{{count}} 场'
+    noWinRate: 暂无胜率
+    baseline: 英雄胜率 {{rate}}
+    attribution: 'Data: AramMeta'
   mayhemOverview:
     dataDate: 数据日期 {{date}}
     noDataToday: 当日暂无数据

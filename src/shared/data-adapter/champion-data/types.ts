@@ -1,4 +1,11 @@
-export const CHAMPION_DATA_SOURCE_IDS = ['opgg', 'qq101', 'aramkit', 'arammayhem'] as const
+export const CHAMPION_DATA_SOURCE_IDS = [
+  'opgg',
+  'qq101',
+  'aramkit',
+  'arammayhem',
+  'arammeta',
+  'haidoubang'
+] as const
 
 export type ChampionDataSourceId = (typeof CHAMPION_DATA_SOURCE_IDS)[number]
 
@@ -63,6 +70,21 @@ export type ChampionDataLoadResult<T> =
       fallbackReason: ChampionDataFallbackReason
       attempts: ChampionDataLoadAttempt[]
     }
+
+export interface MayhemAugmentOfferCard {
+  augmentId: number
+  winRate: number | null
+  games: number | null
+  trap: boolean
+  source: ChampionDataSourceId | null
+}
+
+export interface MayhemAugmentOffers {
+  championId: number | null
+  baselineWinRate: number | null
+  source: ChampionDataSourceId | null
+  offers: MayhemAugmentOfferCard[]
+}
 
 export interface ChampionDataSourceAvailability {
   preferredSource: ChampionDataSourceId

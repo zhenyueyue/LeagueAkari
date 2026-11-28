@@ -2,7 +2,8 @@ import type {
   ChampionDataFallbackReason,
   ChampionDataPreferences,
   ChampionDataSourceAvailability,
-  ChampionDataSourceId
+  ChampionDataSourceId,
+  MayhemAugmentOffers
 } from '@shared/data-adapter/champion-data'
 import { defineStore } from 'pinia'
 import { shallowReactive, shallowRef } from 'vue'
@@ -23,16 +24,20 @@ export const useChampionDataStore = defineStore('shard:champion-data-renderer', 
       opgg: { enabled: true },
       qq101: { enabled: false },
       aramkit: { enabled: true },
-      arammayhem: { enabled: true }
+      arammayhem: { enabled: true },
+      arammeta: { enabled: true },
+      haidoubang: { enabled: true }
     }
   })
   const lastEffectiveSource = shallowRef<ChampionDataSourceId | null>(null)
   const lastFallbackReason = shallowRef<ChampionDataFallbackReason | null>(null)
+  const mayhemAugmentOffers = shallowRef<MayhemAugmentOffers | null>(null)
 
   return {
     settings,
     availability,
     lastEffectiveSource,
-    lastFallbackReason
+    lastFallbackReason,
+    mayhemAugmentOffers
   }
 })

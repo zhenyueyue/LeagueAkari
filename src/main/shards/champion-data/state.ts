@@ -2,7 +2,8 @@ import type {
   ChampionDataFallbackReason,
   ChampionDataPreferences,
   ChampionDataSourceAvailability,
-  ChampionDataSourceId
+  ChampionDataSourceId,
+  MayhemAugmentOffers
 } from '@shared/data-adapter/champion-data'
 import { makeAutoObservable, observableRef } from 'mobx'
 
@@ -37,14 +38,21 @@ export class ChampionDataState {
       opgg: { enabled: true },
       qq101: { enabled: false },
       aramkit: { enabled: true },
-      arammayhem: { enabled: true }
+      arammayhem: { enabled: true },
+      arammeta: { enabled: true },
+      haidoubang: { enabled: true }
     }
   }
   lastEffectiveSource: ChampionDataSourceId | null = null
   lastFallbackReason: ChampionDataFallbackReason | null = null
+  mayhemAugmentOffers: MayhemAugmentOffers | null = null
 
   setAvailability(availability: ChampionDataSourceAvailability) {
     this.availability = availability
+  }
+
+  setMayhemAugmentOffers(offers: MayhemAugmentOffers | null) {
+    this.mayhemAugmentOffers = offers
   }
 
   setLastResolution(
@@ -57,7 +65,8 @@ export class ChampionDataState {
 
   constructor() {
     makeAutoObservable(this, {
-      availability: observableRef
+      availability: observableRef,
+      mayhemAugmentOffers: observableRef
     })
   }
 }

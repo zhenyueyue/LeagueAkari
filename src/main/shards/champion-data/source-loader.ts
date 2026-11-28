@@ -10,6 +10,10 @@ import {
   adaptAramKitOverview,
   adaptAramMayhemDetails,
   adaptAramMayhemOverview,
+  adaptArammetaDetails,
+  adaptArammetaOverview,
+  adaptHaidoubangDetails,
+  adaptHaidoubangOverview,
   adaptOpggChampionDetails,
   adaptOpggChampionOverview,
   adaptOpggMayhemDetails,
@@ -28,6 +32,8 @@ import type {
   AramKitHttpApiAxiosHelper
 } from '@shared/http-api-axios-helper/aramkit'
 import type { AramMayhemHttpApiAxiosHelper } from '@shared/http-api-axios-helper/arammayhem'
+import type { ArammetaHttpApiAxiosHelper } from '@shared/http-api-axios-helper/arammeta'
+import type { HaidoubangHttpApiAxiosHelper } from '@shared/http-api-axios-helper/haidoubang'
 import type { OpggHttpApiAxiosHelper } from '@shared/http-api-axios-helper/opgg'
 import type { Qq101HttpApiAxiosHelper, Qq101RiftQuery } from '@shared/http-api-axios-helper/qq101'
 import type { PositionType, RegionType, TierType } from '@shared/types/opgg'
@@ -53,7 +59,9 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
     private readonly _opggApi: OpggHttpApiAxiosHelper,
     private readonly _qq101Api: Qq101HttpApiAxiosHelper,
     private readonly _aramkitApi: AramKitHttpApiAxiosHelper,
-    private readonly _aramMayhemApi: AramMayhemHttpApiAxiosHelper
+    private readonly _aramMayhemApi: AramMayhemHttpApiAxiosHelper,
+    private readonly _arammetaApi: ArammetaHttpApiAxiosHelper,
+    private readonly _haidoubangApi: HaidoubangHttpApiAxiosHelper
   ) {}
 
   private async _resolveOpggVersion(query: ChampionDataQuery, options: ChampionDataLoadOptions) {
@@ -103,6 +111,10 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
         return (await this._aramkitApi.getVersions(options)).map((version) => version.version)
       case 'arammayhem':
         return (await this._aramMayhemApi.getIndex(options)).patches.map((patch) => patch.patch)
+      case 'arammeta':
+        return []
+      case 'haidoubang':
+        return (await this._haidoubangApi.getIndex(options)).patches.map((patch) => patch.patch)
     }
   }
 
@@ -120,6 +132,10 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
         return this._loadAramkitOverview(query, options)
       case 'arammayhem':
         return this._loadAramMayhemOverview(query, options)
+      case 'arammeta':
+        return this._loadArammetaOverview(options)
+      case 'haidoubang':
+        return this._loadHaidoubangOverview(query, options)
     }
   }
 
@@ -138,6 +154,10 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
         return this._loadAramkitDetails(query, championId, options)
       case 'arammayhem':
         return this._loadAramMayhemDetails(query, championId, options)
+      case 'arammeta':
+        return this._loadArammetaDetails(championId, options)
+      case 'haidoubang':
+        return this._loadHaidoubangDetails(query, championId, options)
     }
   }
 
@@ -183,6 +203,38 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
     options: ChampionDataLoadOptions
   ): Promise<ChampionDataOverview> {
     return adaptAramMayhemOverview(await this._aramMayhemApi.loadBundle(query.patch, options))
+  }
+
+  private async _loadArammetaOverview(options: ChampionDataLoadOptions) {
+    const tierList = await this._arammetaApi.getTierList(options)
+    return adaptArammetaOverview(tierList)
+  }
+
+  private async _loadArammetaDetails(championId: number, options: ChampionDataLoadOptions) {
+    const [tierList, detail] = await Promise.all([
+      this._arammetaApi.getTierList(options),
+      this._arammetaApi.getChampionDetail(championId, options)
+    ])
+    return detail ? adaptArammetaDetails(detail, tierList.patch) : null
+  }
+
+  private async _loadHaidoubangOverview(
+    query: ChampionDataQuery,
+    options: ChampionDataLoadOptions
+  ) {
+    return adaptHaidoubangOverview(await this._haidoubangApi.getOverview(query.patch, options))
+  }
+
+  private async _loadHaidoubangDetails(
+    query: ChampionDataQuery,
+    championId: number,
+    options: ChampionDataLoadOptions
+  ) {
+    const cohort = await this._haidoubangApi.getCohort(query.patch, championId, options)
+    if (!cohort) return null
+    const index = await this._haidoubangApi.getIndex(options)
+    const patch = index.patches.find((item) => item.patch === query.patch) ?? index.patches[0]
+    return adaptHaidoubangDetails(cohort, patch.patch, patch.updatedAt)
   }
 
   private async _loadAramMayhemDetails(

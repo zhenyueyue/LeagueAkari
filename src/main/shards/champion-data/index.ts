@@ -2,6 +2,8 @@ import { IAkariShardInitDispose, Shard } from '@shared/akari-shard'
 import type { ChampionDataPreferences } from '@shared/data-adapter/champion-data'
 import { AramKitHttpApiAxiosHelper } from '@shared/http-api-axios-helper/aramkit'
 import { AramMayhemHttpApiAxiosHelper } from '@shared/http-api-axios-helper/arammayhem'
+import { ArammetaHttpApiAxiosHelper } from '@shared/http-api-axios-helper/arammeta'
+import { HaidoubangHttpApiAxiosHelper } from '@shared/http-api-axios-helper/haidoubang'
 import { OpggHttpApiAxiosHelper } from '@shared/http-api-axios-helper/opgg'
 import { Qq101HttpApiAxiosHelper } from '@shared/http-api-axios-helper/qq101'
 import type { AxiosInstance } from 'axios'
@@ -9,7 +11,9 @@ import type { AxiosRetry } from 'axios-retry'
 import { z } from 'zod'
 
 import { FeatureGatingMain } from '../feature-gating'
+import { GameClientMain } from '../game-client'
 import { AkariIpcMain } from '../ipc'
+import { LeagueClientMain } from '../league-client'
 import { type AkariLogger, LoggerFactoryMain } from '../logger-factory'
 import { MobxUtilsMain } from '../mobx-utils'
 import { NetworkMain } from '../network'
@@ -18,6 +22,8 @@ import type { SetterSettingService } from '../setting-factory/setter-setting-ser
 import {
   CHAMPION_DATA_ARAMKIT_FEATURE_GATE,
   CHAMPION_DATA_ARAMMAYHEM_FEATURE_GATE,
+  CHAMPION_DATA_ARAMMETA_FEATURE_GATE,
+  CHAMPION_DATA_HAIDOUBANG_FEATURE_GATE,
   CHAMPION_DATA_MAIN_NAMESPACE,
   CHAMPION_DATA_OPGG_FEATURE_GATE,
   CHAMPION_DATA_QQ101_FEATURE_GATE,
@@ -25,6 +31,7 @@ import {
   resolveChampionDataSourceGateAvailability
 } from './context'
 import { ChampionDataIpcHandlers } from './ipc-handlers'
+import { MayhemAugmentOfferController } from './mayhem-augment-offer-controller'
 import { ChampionDataServiceController } from './service-controller'
 import { ChampionDataMainSourceLoader } from './source-loader'
 import { ChampionDataSettings, ChampionDataState } from './state'
@@ -52,14 +59,19 @@ export class ChampionDataMain implements IAkariShardInitDispose {
   private readonly _qq101HttpClient: AxiosInstance
   private readonly _aramkitHttpClient: AxiosInstance
   private readonly _aramMayhemHttpClient: AxiosInstance
+  private readonly _arammetaHttpClient: AxiosInstance
+  private readonly _haidoubangHttpClient: AxiosInstance
   private readonly _sourceLoader: ChampionDataMainSourceLoader
   private readonly _service: ChampionDataServiceController
   private readonly _ipcHandlers: ChampionDataIpcHandlers
+  private readonly _augmentOffers: MayhemAugmentOfferController
 
   constructor(
     private readonly _network: NetworkMain,
     private readonly _featureGating: FeatureGatingMain,
     private readonly _ipc: AkariIpcMain,
+    private readonly _gameClient: GameClientMain,
+    private readonly _leagueClient: LeagueClientMain,
     loggerFactory: LoggerFactoryMain,
     private readonly _mobxUtils: MobxUtilsMain,
     settingFactory: SettingFactoryMain
@@ -70,7 +82,7 @@ export class ChampionDataMain implements IAkariShardInitDispose {
       {
         preferredSource: {
           default: this.settings.preferredSource,
-          schema: z.enum(['opgg', 'qq101', 'aramkit', 'arammayhem'])
+          schema: z.enum(['opgg', 'qq101', 'aramkit', 'arammayhem', 'arammeta', 'haidoubang'])
         },
         preferences: { default: this.settings.preferences, schema: preferencesSchema }
       },
@@ -101,13 +113,33 @@ export class ChampionDataMain implements IAkariShardInitDispose {
     const opggApi = new OpggHttpApiAxiosHelper(this._opggHttpClient)
     const qq101Api = new Qq101HttpApiAxiosHelper(this._qq101HttpClient)
     const aramkitApi = new AramKitHttpApiAxiosHelper(this._aramkitHttpClient)
+    this._arammetaHttpClient = this._createHttpClient(
+      {
+        Accept: 'application/json, text/plain, */*',
+        Referer: 'https://arammeta.com/zh-cn/',
+        'User-Agent': 'LeagueAkari'
+      },
+      12_000
+    )
+    this._haidoubangHttpClient = this._createHttpClient(
+      {
+        Accept: 'application/json, text/plain, */*',
+        Referer: 'https://haidoubang.com/',
+        'User-Agent': 'LeagueAkari'
+      },
+      12_000
+    )
     const aramMayhemApi = new AramMayhemHttpApiAxiosHelper(this._aramMayhemHttpClient)
+    const arammetaApi = new ArammetaHttpApiAxiosHelper(this._arammetaHttpClient)
+    const haidoubangApi = new HaidoubangHttpApiAxiosHelper(this._haidoubangHttpClient)
     this._sourceLoader = new ChampionDataMainSourceLoader(
       this._logger,
       opggApi,
       qq101Api,
       aramkitApi,
-      aramMayhemApi
+      aramMayhemApi,
+      arammetaApi,
+      haidoubangApi
     )
     this._context = {
       namespace: ChampionDataMain.id,
@@ -119,6 +151,14 @@ export class ChampionDataMain implements IAkariShardInitDispose {
     }
     this._service = new ChampionDataServiceController(this._context, this._sourceLoader)
     this._ipcHandlers = new ChampionDataIpcHandlers(this._context, this._ipc, this._service)
+    this._augmentOffers = new MayhemAugmentOfferController(
+      this._logger,
+      this.settings,
+      this.state,
+      this._gameClient,
+      this._leagueClient,
+      this._sourceLoader
+    )
   }
 
   async onInit() {
@@ -130,13 +170,16 @@ export class ChampionDataMain implements IAkariShardInitDispose {
     this._mobxUtils.propSync(ChampionDataMain.id, 'state', this.state, [
       'availability',
       'lastEffectiveSource',
-      'lastFallbackReason'
+      'lastFallbackReason',
+      'mayhemAugmentOffers'
     ])
     this._watchAvailability()
     this._ipcHandlers.register()
+    this._augmentOffers.start()
   }
 
   async onDispose() {
+    this._augmentOffers.stop()
     this._ipcHandlers.dispose()
   }
 
@@ -181,16 +224,32 @@ export class ChampionDataMain implements IAkariShardInitDispose {
         const arammayhemConfigured = this._featureGating.hasConfiguredGate(
           CHAMPION_DATA_ARAMMAYHEM_FEATURE_GATE
         )
+        const arammetaConfigured = this._featureGating.hasConfiguredGate(
+          CHAMPION_DATA_ARAMMETA_FEATURE_GATE
+        )
+        const haidoubangConfigured = this._featureGating.hasConfiguredGate(
+          CHAMPION_DATA_HAIDOUBANG_FEATURE_GATE
+        )
         const sourceGates = resolveChampionDataSourceGateAvailability({
           opggConfigured,
           qq101Configured,
           aramkitConfigured,
           arammayhemConfigured,
+          arammetaConfigured,
+          haidoubangConfigured,
           opggEnabled: this._featureGating.isEnabled(CHAMPION_DATA_OPGG_FEATURE_GATE, false),
           qq101Enabled: this._featureGating.isEnabled(CHAMPION_DATA_QQ101_FEATURE_GATE, false),
           aramkitEnabled: this._featureGating.isEnabled(CHAMPION_DATA_ARAMKIT_FEATURE_GATE, false),
           arammayhemEnabled: this._featureGating.isEnabled(
             CHAMPION_DATA_ARAMMAYHEM_FEATURE_GATE,
+            false
+          ),
+          arammetaEnabled: this._featureGating.isEnabled(
+            CHAMPION_DATA_ARAMMETA_FEATURE_GATE,
+            false
+          ),
+          haidoubangEnabled: this._featureGating.isEnabled(
+            CHAMPION_DATA_HAIDOUBANG_FEATURE_GATE,
             false
           )
         })
@@ -199,14 +258,16 @@ export class ChampionDataMain implements IAkariShardInitDispose {
           ...sourceGates
         }
       },
-      ({ preferredSource, opgg, qq101, aramkit, arammayhem }) => {
+      ({ preferredSource, opgg, qq101, aramkit, arammayhem, arammeta, haidoubang }) => {
         this.state.setAvailability({
           preferredSource,
           sources: {
             opgg: { enabled: opgg },
             qq101: { enabled: qq101 },
             aramkit: { enabled: aramkit },
-            arammayhem: { enabled: arammayhem }
+            arammayhem: { enabled: arammayhem },
+            arammeta: { enabled: arammeta },
+            haidoubang: { enabled: haidoubang }
           }
         })
       },

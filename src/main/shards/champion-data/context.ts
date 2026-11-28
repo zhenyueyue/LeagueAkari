@@ -16,6 +16,8 @@ export const CHAMPION_DATA_OPGG_FEATURE_GATE = 'champion-data.source.opgg'
 export const CHAMPION_DATA_QQ101_FEATURE_GATE = 'champion-data.source.qq101'
 export const CHAMPION_DATA_ARAMKIT_FEATURE_GATE = 'champion-data.source.aramkit'
 export const CHAMPION_DATA_ARAMMAYHEM_FEATURE_GATE = 'champion-data.source.arammayhem'
+export const CHAMPION_DATA_ARAMMETA_FEATURE_GATE = 'champion-data.source.arammeta'
+export const CHAMPION_DATA_HAIDOUBANG_FEATURE_GATE = 'champion-data.source.haidoubang'
 
 export function resolveChampionDataSourceGateAvailability(options: {
   opggConfigured: boolean
@@ -26,13 +28,19 @@ export function resolveChampionDataSourceGateAvailability(options: {
   aramkitEnabled?: boolean
   arammayhemConfigured?: boolean
   arammayhemEnabled?: boolean
+  arammetaConfigured?: boolean
+  arammetaEnabled?: boolean
+  haidoubangConfigured?: boolean
+  haidoubangEnabled?: boolean
 }) {
   const legacyPublished = options.opggConfigured || options.qq101Configured
   return {
     opgg: legacyPublished ? options.opggEnabled : true,
     qq101: legacyPublished ? options.qq101Enabled : true,
     aramkit: options.aramkitConfigured ? Boolean(options.aramkitEnabled) : true,
-    arammayhem: options.arammayhemConfigured ? Boolean(options.arammayhemEnabled) : true
+    arammayhem: options.arammayhemConfigured ? Boolean(options.arammayhemEnabled) : true,
+    arammeta: options.arammetaConfigured ? Boolean(options.arammetaEnabled) : true,
+    haidoubang: options.haidoubangConfigured ? Boolean(options.haidoubangEnabled) : true
   }
 }
 

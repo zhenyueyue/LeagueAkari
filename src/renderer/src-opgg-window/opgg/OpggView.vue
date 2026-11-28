@@ -1,6 +1,16 @@
 <template>
   <div class="relative flex flex-col px-2 pt-1 pb-2">
     <OpggTabAndFilters class="mb-1" />
+    <MayhemAugmentOffers />
+    <a
+      v-if="effectiveSource === 'arammeta'"
+      class="mb-1 inline-flex cursor-pointer text-[11px] text-black/60 underline dark:text-white/60"
+      href="https://arammeta.com/zh-cn/"
+      target="_blank"
+      rel="noreferrer"
+    >
+      {{ t('opgg.mayhemAugmentOffers.attribution') }}
+    </a>
 
     <NEmpty
       v-if="isDataUnavailable"
@@ -27,6 +37,7 @@ import { useTranslation } from 'i18next-vue'
 import { NEmpty } from 'naive-ui'
 
 import MayhemOverview from './MayhemOverview.vue'
+import MayhemAugmentOffers from './widgets/MayhemAugmentOffers.vue'
 import OpggChampion from './OpggChampion.vue'
 import OpggChampionTable from './OpggChampionTable.vue'
 import OpggTabAndFilters from './OpggTabAndFilters.vue'
@@ -34,5 +45,5 @@ import { useOpgg } from './context'
 import SessionChampions from './widgets/SessionChampions.vue'
 
 const { t } = useTranslation()
-const { currentTab, mode, isDataUnavailable } = useOpgg()
+const { currentTab, mode, isDataUnavailable, effectiveSource } = useOpgg()
 </script>

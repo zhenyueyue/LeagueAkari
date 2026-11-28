@@ -6,6 +6,7 @@ import { useAutoChampConfigStore } from '@renderer-shared/shards/auto-champ-conf
 import { ChampionDataRenderer } from '@renderer-shared/shards/champion-data'
 import { useChampionDataStore } from '@renderer-shared/shards/champion-data/store'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
+import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import type {
   ChampionDataFallbackReason,
   ChampionDataLoadResult,
@@ -221,6 +222,7 @@ function useHasAutoChampConfig(): AutoChampConfigCheckFn {
 export function provideOpgg() {
   const og = useInstance(OpggRenderer)
   const championData = useInstance(ChampionDataRenderer)
+  const windowManager = useInstance(WindowManagerRenderer)
 
   const lcs = useLeagueClientStore()
   const ogs = useOpggStore()
@@ -643,6 +645,15 @@ export function provideOpgg() {
     await update({ force: true })
   }
 
+  watch(
+    () => championDataStore.mayhemAugmentOffers,
+    (offers) => {
+      if (offers && offers.offers.length > 0) {
+        void windowManager.opggWindow.show(true)
+      }
+    }
+  )
+
   onMounted(() => {
     if (mode.value !== savedMode) {
       void championData.setPreferences({ mode: toChampionDataMode(mode.value) })
@@ -677,7 +688,9 @@ export function provideOpgg() {
         championDataStore.availability.sources.opgg.enabled,
         championDataStore.availability.sources.qq101.enabled,
         championDataStore.availability.sources.aramkit.enabled,
-        championDataStore.availability.sources.arammayhem.enabled
+        championDataStore.availability.sources.arammayhem.enabled,
+        championDataStore.availability.sources.arammeta.enabled,
+        championDataStore.availability.sources.haidoubang.enabled
       ] as const,
     ([source], [previousSource]) => {
       if (sourceChangeInProgress) return

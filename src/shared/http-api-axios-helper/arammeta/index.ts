@@ -38,6 +38,12 @@ export function arammetaRouteSequence(order: ArammetaRouteOrder): ArammetaRoute[
   return order === 'proxy-first' ? ['proxy', 'direct'] : ['direct', 'proxy']
 }
 
+export function isArammetaBlockedByClient(error: unknown) {
+  const cause = error instanceof Error && 'cause' in error ? String(error.cause ?? '') : ''
+  const message = error instanceof Error ? error.message : String(error)
+  return `${message} ${cause}`.includes('ERR_BLOCKED_BY_CLIENT')
+}
+
 export class ArammetaHttpApiAxiosHelper {
   private _tierList: Promise<ArammetaTierList> | null = null
   private readonly _details = new Map<number, Promise<ArammetaChampionDetail | null>>()
@@ -168,6 +174,7 @@ export class ArammetaHttpApiAxiosHelper {
           } catch (error) {
             if (this._isAbort(error, options.signal)) throw error
             lastError = error
+            if (isArammetaBlockedByClient(error)) break
           }
         }
       }

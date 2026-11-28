@@ -2,9 +2,14 @@ import {
   type ChampionDataDetails,
   type ChampionDataSourceId,
   type MayhemAugmentOffers,
+  augmentIdsMatchingNames,
+  buildMayhemAugmentHint,
+  championIdFromLiveName,
+  extractMayhemAugmentOfferNames,
   extractMayhemAugmentOffers,
-  isMayhemAugmentTrap,
-  mayhemAugmentWinRateSourceOrder
+  mayhemAugmentCombatStarted,
+  mayhemAugmentHintPhase,
+  mayhemAugmentHintSourceOrder
 } from '@shared/data-adapter/champion-data'
 import { formatError } from '@shared/utils/errors'
 
@@ -41,24 +46,12 @@ function liveChampionName(payload: unknown) {
   return asText(matched?.rawChampionName) ?? asText(matched?.championName)
 }
 
-function championIdFromAlias(
-  champions: Record<number, { alias?: string }>,
-  championName: string | null
-) {
-  if (!championName) return null
-  const normalized = championName.toLowerCase().replace(/[^a-z0-9]/g, '')
-  const alias = normalized.replace(/^gamecharacterdisplayname/, '')
-  for (const [id, champion] of Object.entries(champions)) {
-    const candidate = (champion.alias ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
-    if (candidate && (candidate === normalized || candidate === alias)) return Number(id)
-  }
-  return null
-}
-
 export class MayhemAugmentOfferController {
   private _timer: ReturnType<typeof setInterval> | null = null
   private _polling = false
   private _signature = ''
+  private _hadOffers = false
+  private _lastGameTime = -1
   private readonly _details = new Map<string, Promise<ChampionDataDetails | null>>()
 
   constructor(
@@ -78,7 +71,13 @@ export class MayhemAugmentOfferController {
   stop() {
     if (this._timer) clearInterval(this._timer)
     this._timer = null
+    this._resetGame()
     this._state.setMayhemAugmentOffers(null)
+  }
+
+  private _resetGame() {
+    this._hadOffers = false
+    this._lastGameTime = -1
   }
 
   private async _poll() {
@@ -87,29 +86,71 @@ export class MayhemAugmentOfferController {
     const abort = new AbortController()
     const timeout = setTimeout(() => abort.abort(), 1_500)
     try {
+      if (!this._settings.mayhemAugmentHintEnabled) {
+        this._publish(null)
+        return
+      }
       const stats = await this._gameClient.api.getGameStats({ signal: abort.signal })
       if (stats.data.gameMode !== 'KIWI') {
+        this._resetGame()
         this._publish(null)
         return
       }
-      const game = await this._gameClient.api.getAllGameData({ signal: abort.signal })
-      const offerIds = extractMayhemAugmentOffers(game.data)
-      if (!offerIds?.length) {
+      if (this._lastGameTime >= 0 && stats.data.gameTime + 5 < this._lastGameTime) {
+        this._hadOffers = false
+      }
+      this._lastGameTime = stats.data.gameTime
+
+      const [gameResult, eventResult] = await Promise.allSettled([
+        this._gameClient.api.getAllGameData({ signal: abort.signal }),
+        this._gameClient.api.getEventData({ signal: abort.signal })
+      ])
+      const game = gameResult.status === 'fulfilled' ? gameResult.value.data : null
+      const events = eventResult.status === 'fulfilled' ? eventResult.value.data : null
+      const offerIds = extractMayhemAugmentOffers(game) ?? extractMayhemAugmentOffers(events)
+      const offeredNames = [
+        ...extractMayhemAugmentOfferNames(game),
+        ...extractMayhemAugmentOfferNames(events)
+      ]
+      const phase = mayhemAugmentHintPhase({
+        enabled: true,
+        gameMode: stats.data.gameMode,
+        gameTimeSeconds: stats.data.gameTime,
+        offerIds,
+        combatStarted: mayhemAugmentCombatStarted(events) || mayhemAugmentCombatStarted(game),
+        previouslyHadOffers: this._hadOffers
+      })
+      if (offerIds && offerIds.length > 0) this._hadOffers = true
+      if (phase === 'hidden') {
         this._publish(null)
         return
       }
-      const championId = championIdFromAlias(
+      if (!game && !events) return
+
+      const championId = championIdFromLiveName(
         this._leagueClient.data.gameData.champions,
-        liveChampionName(game.data)
+        liveChampionName(game)
       )
-      const offers = await this._resolveOffers(championId, offerIds)
-      this._publish(offers)
+      const matchedIds = augmentIdsMatchingNames(this._augmentNames(), offeredNames)
+      const hint =
+        phase === 'offered'
+          ? await this._resolveOffers(championId, offerIds ?? [], matchedIds)
+          : await this._resolveRecommendations(championId, matchedIds)
+      this._publish(hint)
     } catch {
       this._publish(null)
     } finally {
       clearTimeout(timeout)
       this._polling = false
     }
+  }
+
+  private _augmentNames() {
+    const names: Record<number, string> = {}
+    for (const [id, augment] of Object.entries(this._leagueClient.data.gameData.augments)) {
+      if (augment?.nameTRA) names[Number(id)] = augment.nameTRA
+    }
+    return names
   }
 
   private _publish(offers: MayhemAugmentOffers | null) {
@@ -121,50 +162,75 @@ export class MayhemAugmentOfferController {
 
   private async _resolveOffers(
     championId: number | null,
-    offerIds: number[]
+    offerIds: number[],
+    matchedIds: ReadonlySet<number>
   ): Promise<MayhemAugmentOffers> {
     if (championId === null) {
-      return {
+      return buildMayhemAugmentHint({
+        mode: 'offered',
         championId: null,
         baselineWinRate: null,
         source: null,
-        offers: blankOffers(offerIds)
-      }
+        offerIds,
+        augments: [],
+        matchedIds,
+        groupByRarity: false
+      })
     }
 
-    for (const source of mayhemAugmentWinRateSourceOrder(this._settings.preferredSource)) {
+    for (const source of mayhemAugmentHintSourceOrder(this._settings.preferredSource)) {
       if (!this._state.availability.sources[source]?.enabled) continue
       const details = await this._loadDetails(source, championId)
-      if (!details?.sections.augments?.length) continue
-      const cards = offerIds.map((augmentId) => {
-        const augment = details.sections.augments?.find((item) => item.augmentId === augmentId)
-        const winRate = augment?.performance.winRate ?? null
-        const games = augment?.performance.games ?? null
-        const baselineWinRate = details.summary.performance.winRate
-        return {
-          augmentId,
-          winRate,
-          games,
-          trap: isMayhemAugmentTrap({ winRate, games, baselineWinRate }),
-          source
-        }
+      const augments = details?.sections.augments ?? []
+      if (!augments.length) continue
+      const hint = buildMayhemAugmentHint({
+        mode: 'offered',
+        championId,
+        baselineWinRate: details?.summary.performance.winRate ?? null,
+        source,
+        offerIds,
+        augments,
+        matchedIds,
+        groupByRarity: source === 'qq101'
       })
-      if (cards.some((card) => card.winRate !== null)) {
-        return {
-          championId,
-          baselineWinRate: details.summary.performance.winRate,
-          source,
-          offers: cards
-        }
-      }
+      if (hint.offers.some((card) => card.winRate !== null || card.pickRate !== null)) return hint
     }
 
-    return {
+    return buildMayhemAugmentHint({
+      mode: 'offered',
       championId,
       baselineWinRate: null,
       source: null,
-      offers: blankOffers(offerIds)
+      offerIds,
+      augments: [],
+      matchedIds,
+      groupByRarity: false
+    })
+  }
+
+  private async _resolveRecommendations(
+    championId: number | null,
+    matchedIds: ReadonlySet<number>
+  ): Promise<MayhemAugmentOffers | null> {
+    if (championId === null) return null
+    for (const source of mayhemAugmentHintSourceOrder(this._settings.preferredSource)) {
+      if (!this._state.availability.sources[source]?.enabled) continue
+      const details = await this._loadDetails(source, championId)
+      const augments = details?.sections.augments ?? []
+      if (!augments.length) continue
+      const hint = buildMayhemAugmentHint({
+        mode: 'recommendations',
+        championId,
+        baselineWinRate: details?.summary.performance.winRate ?? null,
+        source,
+        offerIds: [],
+        augments,
+        matchedIds,
+        groupByRarity: source === 'qq101'
+      })
+      if (hint.offers.length > 0) return hint
     }
+    return null
   }
 
   private _loadDetails(source: ChampionDataSourceId, championId: number) {
@@ -181,14 +247,4 @@ export class MayhemAugmentOfferController {
     this._details.set(key, request)
     return request
   }
-}
-
-function blankOffers(offerIds: number[]): MayhemAugmentOffers['offers'] {
-  return offerIds.map((augmentId) => ({
-    augmentId,
-    winRate: null,
-    games: null,
-    trap: false,
-    source: null
-  }))
 }

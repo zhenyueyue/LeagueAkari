@@ -7,6 +7,7 @@ import { ChampionDataRenderer } from '@renderer-shared/shards/champion-data'
 import { useChampionDataStore } from '@renderer-shared/shards/champion-data/store'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
+import { useOpggWindowStore } from '@renderer-shared/shards/window-manager/store'
 import type {
   ChampionDataFallbackReason,
   ChampionDataLoadResult,
@@ -223,6 +224,10 @@ export function provideOpgg() {
   const og = useInstance(OpggRenderer)
   const championData = useInstance(ChampionDataRenderer)
   const windowManager = useInstance(WindowManagerRenderer)
+  const opggWindowStore = useOpggWindowStore()
+  let hintTookFocus = false
+  let pinnedBeforeHint: boolean | null = null
+  let windowWasHidden = false
 
   const lcs = useLeagueClientStore()
   const ogs = useOpggStore()
@@ -649,8 +654,27 @@ export function provideOpgg() {
   watch(
     () => championDataStore.mayhemAugmentOffers,
     (offers) => {
-      if (offers && offers.offers.length > 0) {
+      const visible = Boolean(offers && offers.offers.length > 0)
+      if (visible) {
+        if (!hintTookFocus) {
+          hintTookFocus = true
+          pinnedBeforeHint = opggWindowStore.settings.pinned
+          windowWasHidden = !opggWindowStore.show
+          if (!pinnedBeforeHint) {
+            void windowManager.opggWindow.setPinned(true)
+          }
+        }
         void windowManager.opggWindow.show(true)
+        return
+      }
+      if (!hintTookFocus) return
+      hintTookFocus = false
+      if (pinnedBeforeHint === false) {
+        void windowManager.opggWindow.setPinned(false)
+      }
+      pinnedBeforeHint = null
+      if (windowWasHidden) {
+        void windowManager.opggWindow.hide()
       }
     }
   )

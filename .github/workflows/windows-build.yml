@@ -37,24 +37,16 @@ jobs:
 
       - name: Install dependencies
         # Skip lifecycle builds here. windows-latest ships Visual Studio 18, and the
-        # node-gyp bundled with better-sqlite3 13 does not recognize it. The next
-        # step compiles that module with node-gyp 13, which does.
+        # node-gyp 11 bundled with better-sqlite3 13 does not recognize it. The
+        # Electron rebuild below uses @electron/rebuild's node-gyp 12, which does.
         run: yarn install --immutable --mode=skip-build
-
-      - name: Build better-sqlite3
-        shell: pwsh
-        run: |
-          npm install --global node-gyp@13.1.0
-          $nodeGyp = Join-Path (npm prefix -g) "node_modules/node-gyp/bin/node-gyp.js"
-          Push-Location node_modules/better-sqlite3
-          node $nodeGyp rebuild --release
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Pop-Location
 
       - name: Install prebuilt native tooling
         shell: pwsh
         run: |
-          # Do not use `yarn rebuild` here: it also retries better-sqlite3 with the old node-gyp.
+          # Do not use `yarn rebuild` here: it retries better-sqlite3 with node-gyp 11.
+          node node_modules/electron/install.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem -Path node_modules -Recurse -Filter install.js -ErrorAction SilentlyContinue |
             Where-Object { $_.Directory.Name -eq 'esbuild' } |
             ForEach-Object { node $_.FullName; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
@@ -63,7 +55,22 @@ jobs:
             node $swc
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+
+      - name: Rebuild better-sqlite3 for Electron
+        shell: pwsh
+        run: |
           node scripts/clear-electron-rebuild-metadata.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/verify-better-sqlite3-electron-abi.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Electron better-sqlite3 addon
+        uses: actions/upload-artifact@v7
+        with:
+          name: better-sqlite3-13.0.2-electron-43.2.0-win32-x64
+          path: node_modules/better-sqlite3/build/Release/better_sqlite3.node
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Build Windows package
         run: yarn build:win

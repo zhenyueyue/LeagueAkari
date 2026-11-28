@@ -23,6 +23,10 @@ opgg:
     sources:
       opgg: OP.GG
       qq101: 101 (CN)
+      aramkit: ARAMKit
+      arammayhem: ARAMMayhem
+      arammeta: arammeta
+      haidoubang: 海斗榜
     modes:
       ranked: Ranked
       classic: Classic
@@ -61,6 +65,7 @@ opgg:
       me: Middle East
     tiers:
       all: All Tiers
+      high: High bracket
       ibsg: Gold -
       gold_plus: Gold +
       platinum_plus: Platinum +
@@ -72,6 +77,15 @@ opgg:
       challenger: Challenger
     settings:
       button: Settings
+  mayhemAugmentOffers:
+    title: Hex selection
+    winRate: 'Win rate {{rate}}'
+    trap: Trap hex
+    games_one: '{{count}} game'
+    games_other: '{{count}} games'
+    noWinRate: No win rate
+    baseline: 'Champion win rate {{rate}}'
+    attribution: 'Data: AramMeta'
   mayhemOverview:
     dataDate: Data date {{date}}
     noDataToday: No data available for this date

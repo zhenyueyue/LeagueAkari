@@ -179,6 +179,10 @@ const tierText = computed(() => {
     return '-'
   }
 
+  if (stats.value && 'tier_label' in stats.value && stats.value.tier_label) {
+    return stats.value.tier_label
+  }
+
   const tierData = stats.value?.tier_data
 
   if (!tierData) {
@@ -212,7 +216,8 @@ const isEmpty = computed(() => {
     (!champion.value.data.last_items || champion.value.data.last_items.length === 0) &&
     (!champion.value.data.core_items || champion.value.data.core_items.length === 0) &&
     (!champion.value.data.prism_items || champion.value.data.prism_items.length === 0) &&
-    (!champion.value.data.boots || champion.value.data.boots.length === 0)
+    (!champion.value.data.boots || champion.value.data.boots.length === 0) &&
+    (!champion.value.data.summoner_spells || champion.value.data.summoner_spells.length === 0)
   )
 })
 </script>

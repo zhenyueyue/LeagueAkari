@@ -27,12 +27,30 @@ const UNIFIED_TO_OPGG_POSITION: Partial<Record<ChampionDataPosition, OpggChampio
   utility: OpggChampionPositionName.Support
 }
 
+const LETTER_TIER_COLOR: Readonly<Record<string, number>> = {
+  'S+': 0,
+  S: 1,
+  A: 2,
+  B: 3,
+  C: 4,
+  D: 5,
+  E: 6,
+  F: 6
+}
+
 function tierNumber(value: string | number | null) {
   if (typeof value === 'number') return value
   if (!value) return undefined
   if (value.toUpperCase() === 'OP') return 0
   const parsed = Number(value.match(/\d+/)?.[0])
   return Number.isFinite(parsed) ? parsed : undefined
+}
+
+function tierLabel(value: string | number | null) {
+  if (typeof value !== 'string') return undefined
+  const label = value.trim()
+  if (!label || label.toUpperCase() === 'OP' || /\d/.test(label)) return undefined
+  return label
 }
 
 function inferredWinsIfAvailable(performance: ChampionRecommendationPerformance) {
@@ -50,6 +68,7 @@ function inferredWins(performance: ChampionRecommendationPerformance) {
 
 function averageStats(performance: ChampionPerformance): OpggChampionAverageStats {
   const tier = tierNumber(performance.strengthTier)
+  const label = tierLabel(performance.strengthTier)
   const rank = performance.rank ?? 0
   return {
     play: performance.games ?? 0,
@@ -57,10 +76,11 @@ function averageStats(performance: ChampionPerformance): OpggChampionAverageStat
     ...(performance.pickRate === null ? {} : { pick_rate: performance.pickRate }),
     ban_rate: performance.banRate,
     ...(performance.kda === null ? {} : { kda: performance.kda }),
-    ...(tier === undefined ? {} : { tier }),
+    ...(label ? { tier_label: label } : {}),
+    ...(tier === undefined || label ? {} : { tier }),
     ...(performance.rank === null ? {} : { rank: performance.rank }),
     tier_data: {
-      tier: tier ?? 0,
+      tier: label ? (LETTER_TIER_COLOR[label.toUpperCase()] ?? tier ?? 0) : (tier ?? 0),
       rank,
       rank_prev: rank + (performance.rankChange ?? 0),
       rank_prev_patch: null
@@ -316,9 +336,9 @@ export function toOpggMayhemAugmentsViewModel(
         item.performanceScore ??
         (item.performance.winRate === null ? 0 : item.performance.winRate * 100),
       popular:
-        details.metadata.source === 'qq101'
-          ? (item.popularity ?? item.performance.pickRate ?? 0) * 100
-          : (item.popularity ?? item.performance.pickRate ?? 0)
+        details.metadata.source === 'opgg'
+          ? (item.popularity ?? item.performance.pickRate ?? 0)
+          : (item.popularity ?? item.performance.pickRate ?? 0) * 100
     }))
   }
 }

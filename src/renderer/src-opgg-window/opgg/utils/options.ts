@@ -1,6 +1,8 @@
 import {
   CHAMPION_DATA_CAPABILITIES,
-  type ChampionDataSourceId
+  type ChampionDataMode,
+  type ChampionDataSourceId,
+  getChampionDataCapability
 } from '@shared/data-adapter/champion-data'
 import { useTranslation } from 'i18next-vue'
 import { MaybeRefOrGetter, computed, toValue } from 'vue'
@@ -32,21 +34,44 @@ export function usePositionOptions() {
   return { positionOptions }
 }
 
-export function useTierOptions() {
+const CHAMPION_DATA_SOURCE_HOME: Record<ChampionDataSourceId, string> = {
+  opgg: 'https://op.gg',
+  qq101: 'https://101.qq.com',
+  aramkit: 'https://aramkit.cn/zh-CN',
+  arammayhem: 'https://arammayhem.com/zh-cn/',
+  arammeta: 'https://arammeta.com/zh-cn/',
+  haidoubang: 'https://haidoubang.com'
+}
+
+export function championDataSourceHome(source: ChampionDataSourceId) {
+  return CHAMPION_DATA_SOURCE_HOME[source]
+}
+
+export function useTierOptions(
+  source: MaybeRefOrGetter<ChampionDataSourceId>,
+  mode: MaybeRefOrGetter<string>
+) {
   const { t } = useTranslation()
 
-  const tierOptions = computed(() => [
-    { label: t('opgg.filters.tiers.all'), value: 'all' },
-    { label: t('opgg.filters.tiers.ibsg'), value: 'ibsg' },
-    { label: t('opgg.filters.tiers.gold_plus'), value: 'gold_plus' },
-    { label: t('opgg.filters.tiers.platinum_plus'), value: 'platinum_plus' },
-    { label: t('opgg.filters.tiers.emerald_plus'), value: 'emerald_plus' },
-    { label: t('opgg.filters.tiers.diamond_plus'), value: 'diamond_plus' },
-    { label: t('opgg.filters.tiers.master'), value: 'master' },
-    { label: t('opgg.filters.tiers.master_plus'), value: 'master_plus' },
-    { label: t('opgg.filters.tiers.grandmaster'), value: 'grandmaster' },
-    { label: t('opgg.filters.tiers.challenger'), value: 'challenger' }
-  ])
+  const tierOptions = computed(() => {
+    const tierValues = getChampionDataCapability(
+      toValue(source),
+      toValue(mode) as ChampionDataMode
+    )?.tierValues
+    const values = tierValues ?? [
+      'all',
+      'ibsg',
+      'gold_plus',
+      'platinum_plus',
+      'emerald_plus',
+      'diamond_plus',
+      'master',
+      'master_plus',
+      'grandmaster',
+      'challenger'
+    ]
+    return values.map((value) => ({ label: t(`opgg.filters.tiers.${value}`), value }))
+  })
 
   return { tierOptions }
 }

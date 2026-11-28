@@ -51,6 +51,7 @@ export interface OpggChampionAverageStats {
   ban_rate: number | null
   kda?: number
   tier?: number
+  tier_label?: string
   rank?: number
   tier_data: OpggChampionTierData
   role_rate?: number

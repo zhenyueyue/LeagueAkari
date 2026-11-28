@@ -70,6 +70,34 @@ describe('champion data legacy view model', () => {
       rank: 4,
       rank_prev: 6
     })
+    expect(result.data[0].average_stats?.tier_label).toBeUndefined()
+  })
+
+  it('keeps letter strength tiers as labels instead of OP.GG tier numbers', () => {
+    const overview: ChampionDataOverview = {
+      metadata: {
+        source: 'aramkit',
+        mode: 'aram_mayhem',
+        patch: '16.23',
+        dataDate: '2026-11-27',
+        updatedAt: null
+      },
+      sections: {
+        champions: [
+          {
+            championId: 157,
+            position: 'none',
+            performance: { ...performance, strengthTier: 'S' },
+            counterChampionIds: []
+          }
+        ]
+      }
+    }
+
+    const stats = toOpggChampionOverviewViewModel(overview).data[0].average_stats
+    expect(stats?.tier_label).toBe('S')
+    expect(stats?.tier).toBeUndefined()
+    expect(stats?.tier_data.tier).toBe(1)
   })
 
   it('preserves build, rune, ability and relationship sections for the current UI', () => {

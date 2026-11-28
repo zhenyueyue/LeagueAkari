@@ -90,6 +90,8 @@ export const CHAMPION_DATA_CAPABILITIES: Readonly<
         'champion-summary',
         'champion-augments',
         'augment-overview',
+        'item-builds',
+        'ability-builds',
         'synergy-overview',
         'synergies'
       ]
@@ -109,13 +111,6 @@ export const CHAMPION_DATA_CAPABILITIES: Readonly<
         'ability-builds',
         'item-builds'
       ]
-    }
-  ],
-  arammayhem: [
-    {
-      mode: 'aram_mayhem',
-      filters: ['patch'],
-      features: ['champion-overview', 'champion-summary', 'champion-augments', 'augment-overview']
     }
   ],
   arammeta: [

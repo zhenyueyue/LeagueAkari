@@ -67,7 +67,6 @@ describe('Mayhem augment offer parsing', () => {
       'aramkit'
     ])
     expect(mayhemAugmentWinRateSourceOrder('opgg')[0]).toBe('arammeta')
-    expect(mayhemAugmentWinRateSourceOrder('arammayhem')).not.toContain('arammayhem')
   })
 
   it('maps a live champion name onto the client champion id', () => {

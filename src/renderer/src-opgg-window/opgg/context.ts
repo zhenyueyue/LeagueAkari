@@ -439,7 +439,8 @@ export function provideOpgg() {
         ...(capability.filters.includes('tier') && tierSelection
           ? { tier: tierSelection.queryTier }
           : {}),
-        ...(capability.filters.includes('patch') && nextVersion ? { patch: nextVersion } : {})
+        ...(capability.filters.includes('patch') && nextVersion ? { patch: nextVersion } : {}),
+        ...(opts.force ? { bypassCache: true } : {})
       }
 
       let updatedChampionsData: OpggChampionsResponse | null = null
@@ -536,7 +537,7 @@ export function provideOpgg() {
       }
 
       if (error instanceof ChampionDataUnavailableError) {
-        if (error.hasRequestFailure) message.error(() => t('opgg.view.dataUnavailable'))
+        if (error.hasRequestFailure) message.error(() => t('opgg.view.dataRequestFailed'))
         return false
       }
 
@@ -688,7 +689,6 @@ export function provideOpgg() {
         championDataStore.availability.sources.opgg.enabled,
         championDataStore.availability.sources.qq101.enabled,
         championDataStore.availability.sources.aramkit.enabled,
-        championDataStore.availability.sources.arammayhem.enabled,
         championDataStore.availability.sources.arammeta.enabled,
         championDataStore.availability.sources.haidoubang.enabled
       ] as const,

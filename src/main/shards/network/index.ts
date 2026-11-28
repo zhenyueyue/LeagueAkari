@@ -25,6 +25,8 @@ export class NetworkMain implements IAkariShardInitDispose {
   private readonly _logger: AkariLogger
   private readonly _context: NetworkMainContext
   private readonly _proxyController: NetworkProxyController
+  private readonly _directSession = session.fromPartition('arammeta-direct', { cache: false })
+  private _directProxyReady: Promise<void> | null = null
   private readonly _onSessionCreated = (electronSession: Session) => {
     this._proxyController.addSession(electronSession)
   }
@@ -67,6 +69,22 @@ export class NetworkMain implements IAkariShardInitDispose {
     )
   }
 
+  /**
+   * A session locked to `mode: 'direct'`. Electron will not apply the in-app proxy,
+   * the OS proxy, or HTTPS_PROXY. arammeta.com is reachable from mainland China on
+   * a direct connection and fails when that traffic is sent through a local proxy.
+   */
+  createDirectAxiosClient(defaults: CreateAxiosDefaults = {}) {
+    return createNetworkAxiosClient(this._directSession, () => this._ensureDirectProxy(), defaults)
+  }
+
+  private _ensureDirectProxy() {
+    this._directProxyReady ??= this._directSession
+      .setProxy({ mode: 'direct' })
+      .then(() => undefined)
+    return this._directProxyReady
+  }
+
   resolveProxy(url: string) {
     return this._context.electronSession.resolveProxy(url)
   }
@@ -84,6 +102,7 @@ export class NetworkMain implements IAkariShardInitDispose {
     this._proxyController.dispose()
     try {
       await this._context.electronSession.closeAllConnections()
+      await this._directSession.closeAllConnections()
     } catch (error) {
       this._logger.warn('Failed to close network connections during disposal', error)
     }

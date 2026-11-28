@@ -4,6 +4,7 @@ import type {
   ChampionDataQuery,
   ChampionDataSourceId
 } from '@shared/data-adapter/champion-data'
+import type { ArammetaRouteOrder } from '@shared/http-api-axios-helper/arammeta'
 
 import { AkariIpcRenderer } from '../ipc'
 import { PiniaMobxUtilsRenderer } from '../pinia-mobx-utils'
@@ -49,6 +50,10 @@ export class ChampionDataRenderer implements IAkariShardInitDispose {
 
   setPreferredSource(source: ChampionDataSourceId) {
     return this._context.ipc.call(CHAMPION_DATA_MAIN_NAMESPACE, 'setPreferredSource', source)
+  }
+
+  setArammetaRouteOrder(order: ArammetaRouteOrder) {
+    return this._context.ipc.call(CHAMPION_DATA_MAIN_NAMESPACE, 'setArammetaRouteOrder', order)
   }
 
   setPreferences(preferences: Partial<ChampionDataPreferences>) {

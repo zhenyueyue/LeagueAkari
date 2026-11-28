@@ -32,7 +32,6 @@ function setup(preferredSource: ChampionDataSourceId = 'qq101') {
       opgg: { enabled: true },
       qq101: { enabled: true },
       aramkit: { enabled: true },
-      arammayhem: { enabled: true },
       arammeta: { enabled: true },
       haidoubang: { enabled: true }
     }
@@ -76,7 +75,6 @@ describe('ChampionDataServiceController', () => {
         opgg: { enabled: true },
         qq101: { enabled: false },
         aramkit: { enabled: true },
-        arammayhem: { enabled: true },
         arammeta: { enabled: true },
         haidoubang: { enabled: true }
       }

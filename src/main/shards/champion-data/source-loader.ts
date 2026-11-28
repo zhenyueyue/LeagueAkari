@@ -8,8 +8,6 @@ import {
   type Qq101RankedDetailsInput,
   adaptAramKitDetails,
   adaptAramKitOverview,
-  adaptAramMayhemDetails,
-  adaptAramMayhemOverview,
   adaptArammetaDetails,
   adaptArammetaOverview,
   adaptHaidoubangDetails,
@@ -31,7 +29,6 @@ import type {
   AramKitDataset,
   AramKitHttpApiAxiosHelper
 } from '@shared/http-api-axios-helper/aramkit'
-import type { AramMayhemHttpApiAxiosHelper } from '@shared/http-api-axios-helper/arammayhem'
 import type { ArammetaHttpApiAxiosHelper } from '@shared/http-api-axios-helper/arammeta'
 import type { HaidoubangHttpApiAxiosHelper } from '@shared/http-api-axios-helper/haidoubang'
 import type { OpggHttpApiAxiosHelper } from '@shared/http-api-axios-helper/opgg'
@@ -59,7 +56,6 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
     private readonly _opggApi: OpggHttpApiAxiosHelper,
     private readonly _qq101Api: Qq101HttpApiAxiosHelper,
     private readonly _aramkitApi: AramKitHttpApiAxiosHelper,
-    private readonly _aramMayhemApi: AramMayhemHttpApiAxiosHelper,
     private readonly _arammetaApi: ArammetaHttpApiAxiosHelper,
     private readonly _haidoubangApi: HaidoubangHttpApiAxiosHelper
   ) {}
@@ -109,8 +105,6 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
       }
       case 'aramkit':
         return (await this._aramkitApi.getVersions(options)).map((version) => version.version)
-      case 'arammayhem':
-        return (await this._aramMayhemApi.getIndex(options)).patches.map((patch) => patch.patch)
       case 'arammeta':
         return []
       case 'haidoubang':
@@ -130,10 +124,8 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
         return this._loadQq101Overview(query, options)
       case 'aramkit':
         return this._loadAramkitOverview(query, options)
-      case 'arammayhem':
-        return this._loadAramMayhemOverview(query, options)
       case 'arammeta':
-        return this._loadArammetaOverview(options)
+        return this._loadArammetaOverview(query, options)
       case 'haidoubang':
         return this._loadHaidoubangOverview(query, options)
     }
@@ -152,10 +144,8 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
         return this._loadQq101Details(query, championId, options)
       case 'aramkit':
         return this._loadAramkitDetails(query, championId, options)
-      case 'arammayhem':
-        return this._loadAramMayhemDetails(query, championId, options)
       case 'arammeta':
-        return this._loadArammetaDetails(championId, options)
+        return this._loadArammetaDetails(query, championId, options)
       case 'haidoubang':
         return this._loadHaidoubangDetails(query, championId, options)
     }
@@ -198,22 +188,24 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
     return result ? adaptAramKitDetails(result.detail, result.version, result.dataDate) : null
   }
 
-  private async _loadAramMayhemOverview(
-    query: ChampionDataQuery,
-    options: ChampionDataLoadOptions
-  ): Promise<ChampionDataOverview> {
-    return adaptAramMayhemOverview(await this._aramMayhemApi.loadBundle(query.patch, options))
+  private _arammetaOptions(query: ChampionDataQuery, options: ChampionDataLoadOptions) {
+    return { ...options, bypassCache: query.bypassCache }
   }
 
-  private async _loadArammetaOverview(options: ChampionDataLoadOptions) {
-    const tierList = await this._arammetaApi.getTierList(options)
+  private async _loadArammetaOverview(query: ChampionDataQuery, options: ChampionDataLoadOptions) {
+    const tierList = await this._arammetaApi.getTierList(this._arammetaOptions(query, options))
     return adaptArammetaOverview(tierList)
   }
 
-  private async _loadArammetaDetails(championId: number, options: ChampionDataLoadOptions) {
+  private async _loadArammetaDetails(
+    query: ChampionDataQuery,
+    championId: number,
+    options: ChampionDataLoadOptions
+  ) {
+    const request = this._arammetaOptions(query, options)
     const [tierList, detail] = await Promise.all([
-      this._arammetaApi.getTierList(options),
-      this._arammetaApi.getChampionDetail(championId, options)
+      this._arammetaApi.getTierList(request),
+      this._arammetaApi.getChampionDetail(championId, request)
     ])
     return detail ? adaptArammetaDetails(detail, tierList.patch) : null
   }
@@ -235,17 +227,6 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
     const index = await this._haidoubangApi.getIndex(options)
     const patch = index.patches.find((item) => item.patch === query.patch) ?? index.patches[0]
     return adaptHaidoubangDetails(cohort, patch.patch, patch.updatedAt)
-  }
-
-  private async _loadAramMayhemDetails(
-    query: ChampionDataQuery,
-    championId: number,
-    options: ChampionDataLoadOptions
-  ): Promise<ChampionDataDetails | null> {
-    return adaptAramMayhemDetails(
-      await this._aramMayhemApi.loadBundle(query.patch, options),
-      championId
-    )
   }
 
   private async _loadOpggOverview(
@@ -349,19 +330,22 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
 
     if (query.mode === 'aram_mayhem') {
       const date = dayjs().subtract(1, 'day').format('YYYYMMDD')
-      const [champions, augments] = await Promise.allSettled([
+      const [champions, augments, build] = await Promise.allSettled([
         this._qq101Api.getMayhemChampions(date, options),
-        this._qq101Api.getMayhemAugments(date, options)
+        this._qq101Api.getMayhemAugments(date, options),
+        this._qq101Api.getMayhemChampionBuild(championId, options)
       ])
       if (champions.status === 'rejected') throw champions.reason
       this._logPartialFailure('QQ101 Mayhem augments', augments)
+      this._logPartialFailure('QQ101 Mayhem champion build', build)
       return adaptQq101MayhemDetails(
         {
           date: champions.value.date,
           champions: champions.value.champions,
           ...(augments.status === 'fulfilled' ? { augments: augments.value.augments } : {})
         },
-        championId
+        championId,
+        build.status === 'fulfilled' ? build.value : null
       )
     }
 

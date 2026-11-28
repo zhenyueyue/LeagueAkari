@@ -5,6 +5,7 @@ import {
   parseQq101Durations,
   parseQq101Matchups,
   parseQq101MayhemAugments,
+  parseQq101MayhemChampionBuild,
   parseQq101MayhemChampions,
   parseQq101MayhemPairSynergies,
   parseQq101Patches,
@@ -201,6 +202,15 @@ export class Qq101HttpApiAxiosHelper {
       options
     )
     return parseQq101MayhemAugments(data, date)
+  }
+
+  async getMayhemChampionBuild(championId: number, options: Qq101RequestOptions = {}) {
+    const data = await this._get(
+      `${MAYHEM_API_PATH}/fuwen_hero_rank`,
+      { championid: championId },
+      options
+    )
+    return parseQq101MayhemChampionBuild(data)
   }
 
   async getMayhemPairSynergies(championId = 255, options: Qq101RequestOptions = {}) {

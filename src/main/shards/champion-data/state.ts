@@ -5,10 +5,12 @@ import type {
   ChampionDataSourceId,
   MayhemAugmentOffers
 } from '@shared/data-adapter/champion-data'
+import type { ArammetaRouteOrder } from '@shared/http-api-axios-helper/arammeta'
 import { makeAutoObservable, observableRef } from 'mobx'
 
 export class ChampionDataSettings {
   preferredSource: ChampionDataSourceId = 'opgg'
+  arammetaRouteOrder: ArammetaRouteOrder = 'direct-first'
   preferences: ChampionDataPreferences = {
     mode: 'ranked',
     position: 'top',
@@ -38,7 +40,6 @@ export class ChampionDataState {
       opgg: { enabled: true },
       qq101: { enabled: false },
       aramkit: { enabled: true },
-      arammayhem: { enabled: true },
       arammeta: { enabled: true },
       haidoubang: { enabled: true }
     }

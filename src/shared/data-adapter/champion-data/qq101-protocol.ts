@@ -523,6 +523,169 @@ export function parseQq101MayhemAugments(response: unknown, date: string) {
   return { date, augments }
 }
 
+const MAYHEM_RARITY_TIER: Record<string, number> = {
+  kSilver: 1,
+  kGold: 2,
+  kPrismatic: 3
+}
+
+function numeric(value: unknown): NumericInput {
+  return typeof value === 'string' || typeof value === 'number' ? value : null
+}
+
+function abilityKey(value: string) {
+  return ABILITY_KEYS[Number(value)] ?? value
+}
+
+function basisPointRate(value: string | number | null | undefined) {
+  const parsed = toNumber(value)
+  return parsed === null ? null : parsed / 10000
+}
+
+export interface Qq101MayhemChampionBuild {
+  date: string
+  augments: Array<{
+    augmentId: number
+    rarityTier: number | null
+    rank: number | null
+    pickRate: number | null
+  }>
+  cores: Array<{ itemIds: number[]; winRate: number | null; pickRate: number | null }>
+  completed: Array<{ itemIds: number[]; winRate: number | null; pickRate: number | null }>
+  boots: Array<{ itemIds: number[]; winRate: number | null; pickRate: number | null }>
+  starting: Array<{ itemIds: number[]; winRate: number | null; pickRate: number | null }>
+  skills: Array<{
+    abilityPriority: string[]
+    levelOrder: string[]
+    games: number | null
+    winRate: number | null
+  }>
+}
+
+export function parseQq101MayhemChampionBuild(response: unknown): Qq101MayhemChampionBuild {
+  const payload = parseInner<{
+    dtstatdate?: string
+    augment_json?: string
+    itemcore_json?: string
+    itemshoes?: string
+    itemout?: string
+    itemover_rec?: string
+    skill_json?: string
+  }>(response, '15318')
+
+  const augments = (payload?.augment_json ?? '').split('&').flatMap((section) => {
+    const [, body = section] = section.split(':')
+    return body.split('#').flatMap((record) => {
+      const fields = record.split('|')
+      const augmentId = toInteger(fields[2])
+      if (augmentId === null) return []
+      return [
+        {
+          augmentId,
+          rarityTier: MAYHEM_RARITY_TIER[fields[3] ?? ''] ?? null,
+          rank: toInteger(fields[0]),
+          pickRate: toNumber(fields[4])
+        }
+      ]
+    })
+  })
+
+  const cores = Object.values(parseJsonObject(payload?.itemcore_json)).flatMap((value) => {
+    const record = asProtocolRecord(value)
+    const itemIds = String(record?.itemcore ?? '')
+      .split('&')
+      .map(toInteger)
+      .filter((id): id is number => id !== null)
+    return itemIds.length
+      ? [
+          {
+            itemIds,
+            winRate: basisPointRate(record?.winrate as string),
+            pickRate: basisPointRate(record?.showrate as string)
+          }
+        ]
+      : []
+  })
+
+  const dollarRows = (value: string | undefined) =>
+    (value ?? '').split('#').flatMap((record) => {
+      const [items, pickRate, winRate] = record.split('$')
+      const itemIds = (items ?? '')
+        .split(',')
+        .map(toInteger)
+        .filter((id): id is number => id !== null)
+      return itemIds.length
+        ? [{ itemIds, pickRate: toNumber(pickRate), winRate: toNumber(winRate) }]
+        : []
+    })
+
+  const skills = Object.values(parseJsonObject(payload?.skill_json)).flatMap((value) => {
+    const record = asProtocolRecord(value)
+    const abilityPriority = String(record?.qwe ?? '')
+      .split('&')
+      .filter(Boolean)
+      .map(abilityKey)
+    const sequences = Object.values(asProtocolRecord(record?.sks) ?? {})
+    const best = sequences
+      .map(asProtocolRecord)
+      .filter((item): item is Record<string, unknown> => item !== null)
+      .sort(
+        (left, right) => (toNumber(numeric(right.sk_s)) ?? 0) - (toNumber(numeric(left.sk_s)) ?? 0)
+      )[0]
+    const levelOrder = String(best?.sk ?? '')
+      .split('&')
+      .filter(Boolean)
+      .map(abilityKey)
+    return abilityPriority.length
+      ? [
+          {
+            abilityPriority,
+            levelOrder,
+            games: toNumber(numeric(record?.qwe_s)),
+            winRate: basisPointRate(record?.qwe_w as string)
+          }
+        ]
+      : []
+  })
+
+  const completed = (payload?.itemover_rec ?? '').split(';').flatMap((record) => {
+    const fields = record.split('_')
+    const itemIds = (fields[1] ?? '')
+      .split(',')
+      .map(toInteger)
+      .filter((id): id is number => id !== null)
+    return itemIds.length
+      ? [{ itemIds, pickRate: toNumber(fields[2]), winRate: toNumber(fields[3]) }]
+      : []
+  })
+
+  return {
+    date: payload?.dtstatdate ?? '',
+    augments,
+    cores,
+    completed,
+    boots: dollarRows(payload?.itemshoes),
+    starting: dollarRows(payload?.itemout),
+    skills
+  }
+}
+
+function parseJsonObject(value: string | undefined) {
+  if (!value) return {}
+  try {
+    const parsed = JSON.parse(value) as unknown
+    return asProtocolRecord(parsed) ?? {}
+  } catch {
+    return {}
+  }
+}
+
+function asProtocolRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
 export function parseQq101MayhemPairSynergies(response: unknown) {
   const payload = parseInner<{ championid_data?: string; dtstatdate?: string }>(response, '15323')
   const synergies = splitRecords(payload?.championid_data, '#').flatMap((record) => {

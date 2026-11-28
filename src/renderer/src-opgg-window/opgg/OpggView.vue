@@ -11,11 +11,21 @@
     >
       {{ t('opgg.mayhemAugmentOffers.attribution') }}
     </a>
+    <p
+      v-if="effectiveSource === 'arammeta' && overview?.metadata.cached"
+      class="mb-1 text-[11px] text-black/60 dark:text-white/60"
+    >
+      {{ t('opgg.view.cachedData') }}
+    </p>
 
     <NEmpty
       v-if="isDataUnavailable"
       class="flex min-h-0 flex-1 items-center justify-center"
-      :description="t('opgg.view.dataUnavailable')"
+      :description="
+        fallbackReason === 'request-failed'
+          ? t('opgg.view.dataRequestFailed')
+          : t('opgg.view.dataUnavailable')
+      "
     />
     <template v-else>
       <MayhemOverview
@@ -45,5 +55,5 @@ import { useOpgg } from './context'
 import SessionChampions from './widgets/SessionChampions.vue'
 
 const { t } = useTranslation()
-const { currentTab, mode, isDataUnavailable, effectiveSource } = useOpgg()
+const { currentTab, mode, isDataUnavailable, effectiveSource, fallbackReason, overview } = useOpgg()
 </script>

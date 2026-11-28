@@ -1,8 +1,9 @@
 name: Build Releases
 
+# Dev pushes are built by windows-build.yml, which only uploads Actions artifacts.
+# This workflow no longer publishes GitHub Releases.
 on:
   push:
-    branches: [dev]
     tags:
       - 'v*'
   workflow_dispatch:
@@ -208,6 +209,8 @@ jobs:
           retention-days: 7
 
   release:
+    # Publishing is disabled on this fork. Download Windows builds from windows-build.yml.
+    if: false
     name: Publish GitHub Release
     runs-on: ubuntu-latest
     needs: [validate, build]

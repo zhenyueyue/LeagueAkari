@@ -42,10 +42,19 @@ afterSign: ./scripts/macos/ensure-codesign.cjs
 asarUnpack:
   - resources/**
 win:
+  # Unsigned builds. signAndEditExecutable downloads winCodeSign and edits the exe;
+  # leave it off so CI and machines without a certificate can still package.
+  signAndEditExecutable: false
   target:
+    - nsis
     - 7z
   executableName: LeagueAkari
   icon: resources/LA_ICON.ico
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: ${name}-${version}-setup.${ext}
 
 mac:
   target:

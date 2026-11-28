@@ -1,0 +1,67 @@
+# Unsigned Windows build for this fork. Artifacts are downloaded from the Actions run.
+# No code signing and no GitHub Release upload.
+
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Windows
+    runs-on: windows-latest
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+      CSC_IDENTITY_AUTO_DISCOVERY: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: yarn
+          cache-dependency-path: yarn.lock
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Build Windows package
+        run: yarn build:win
+
+      - name: Zip unpacked app
+        shell: pwsh
+        run: |
+          if (-not (Test-Path dist/win-unpacked)) {
+            Write-Error "dist/win-unpacked was not produced"
+            exit 1
+          }
+          tar.exe -a -c -f dist/league-akari-win-unpacked.zip -C dist/win-unpacked .
+
+      - name: Upload NSIS installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: league-akari-windows-setup
+          path: dist/*-setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload portable zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: league-akari-windows-portable
+          path: dist/league-akari-win-unpacked.zip
+          if-no-files-found: error
+          retention-days: 14

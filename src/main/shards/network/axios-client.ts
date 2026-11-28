@@ -26,14 +26,45 @@ function normalizeResponse(response: AxiosResponse) {
   return response
 }
 
+export interface NetworkAxiosFetchOptions {
+  /**
+   * Electron cancels `session.fetch` with `net::ERR_BLOCKED_BY_CLIENT` when a
+   * request carries a cross-origin Referer under the default referrer policy.
+   * arammeta's jsDelivr mirror is a different origin from https://arammeta.com.
+   */
+  referrerPolicy?: 'no-referrer'
+}
+
+export function stripCrossOriginReferrer(url: string, headers: Headers) {
+  const referer = headers.get('referer')
+  if (!referer) return headers
+  try {
+    if (new URL(referer).origin !== new URL(url).origin) headers.delete('referer')
+  } catch {
+    headers.delete('referer')
+  }
+  return headers
+}
+
 export function createNetworkAxiosClient(
   electronSession: NetworkSession,
   waitUntilConfigured: () => Promise<void>,
-  defaults: CreateAxiosDefaults = {}
+  defaults: CreateAxiosDefaults = {},
+  fetchOptions: NetworkAxiosFetchOptions = {}
 ): AxiosInstance {
   const electronFetch: AxiosFetch = async (input, init) => {
     await waitUntilConfigured()
-    return electronSession.fetch(input instanceof URL ? input.toString() : input, init)
+    const url =
+      input instanceof URL ? input.toString() : input instanceof Request ? input.url : input
+    const headers = new Headers(
+      init?.headers ?? (input instanceof Request ? input.headers : undefined)
+    )
+    if (fetchOptions.referrerPolicy) stripCrossOriginReferrer(url, headers)
+    return electronSession.fetch(url, {
+      ...init,
+      headers,
+      ...(fetchOptions.referrerPolicy ? { referrerPolicy: fetchOptions.referrerPolicy } : {})
+    })
   }
 
   const client = axios.create({

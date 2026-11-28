@@ -23,6 +23,7 @@ import { LeagueClientMain } from '../league-client'
 import { type AkariLogger, LoggerFactoryMain } from '../logger-factory'
 import { MobxUtilsMain } from '../mobx-utils'
 import { NetworkMain } from '../network'
+import type { NetworkAxiosFetchOptions } from '../network/axios-client'
 import { SettingFactoryMain } from '../setting-factory'
 import type { SetterSettingService } from '../setting-factory/setter-setting-service'
 import {
@@ -117,8 +118,18 @@ export class ChampionDataMain implements IAkariShardInitDispose {
       Referer: 'https://arammeta.com/zh-cn/',
       'User-Agent': 'LeagueAkari'
     }
-    const arammetaDirectClient = this._createDirectHttpClient(arammetaHeaders, 20_000)
-    const arammetaProxyClient = this._createHttpClient(arammetaHeaders, 20_000, false)
+    const arammetaFetch = { referrerPolicy: 'no-referrer' as const }
+    const arammetaDirectClient = this._createDirectHttpClient(
+      arammetaHeaders,
+      20_000,
+      arammetaFetch
+    )
+    const arammetaProxyClient = this._createHttpClient(
+      arammetaHeaders,
+      20_000,
+      false,
+      arammetaFetch
+    )
     this._haidoubangHttpClient = this._createHttpClient(
       {
         Accept: 'application/json, text/plain, */*',
@@ -199,14 +210,23 @@ export class ChampionDataMain implements IAkariShardInitDispose {
     return this._service.loadDetails(query, championId)
   }
 
-  private _createHttpClient(headers?: Record<string, string>, timeout = 8_000, retry = true) {
-    const client = this._network.createAxiosClient({ timeout, headers })
+  private _createHttpClient(
+    headers?: Record<string, string>,
+    timeout = 8_000,
+    retry = true,
+    fetchOptions?: NetworkAxiosFetchOptions
+  ) {
+    const client = this._network.createAxiosClient({ timeout, headers }, fetchOptions)
     if (retry) this._addRetry(client)
     return client
   }
 
-  private _createDirectHttpClient(headers?: Record<string, string>, timeout = 8_000) {
-    return this._network.createDirectAxiosClient({ timeout, headers })
+  private _createDirectHttpClient(
+    headers?: Record<string, string>,
+    timeout = 8_000,
+    fetchOptions?: NetworkAxiosFetchOptions
+  ) {
+    return this._network.createDirectAxiosClient({ timeout, headers }, fetchOptions)
   }
 
   private _addRetry(client: AxiosInstance) {

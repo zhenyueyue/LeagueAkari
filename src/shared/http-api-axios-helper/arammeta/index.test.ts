@@ -5,7 +5,12 @@ import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ArammetaFileCache } from './cache'
-import { ArammetaHttpApiAxiosHelper, arammetaRouteSequence } from './index'
+import {
+  ARAMMETA_ORIGINS,
+  ArammetaHttpApiAxiosHelper,
+  arammetaRouteSequence,
+  isArammetaBlockedByClient
+} from './index'
 
 const tierList = {
   patch_prefix: '16.23',
@@ -20,6 +25,29 @@ function client(responder: (url: string) => Promise<unknown> | unknown) {
 }
 
 describe('arammeta requests', () => {
+  it('does not retry a request Electron already cancelled', async () => {
+    const blocked = Object.assign(new Error('net::ERR_BLOCKED_BY_CLIENT'), {
+      cause: 'net::ERR_BLOCKED_BY_CLIENT'
+    })
+    const direct = client(() => {
+      throw blocked
+    })
+    const proxy = client(() => tierList)
+    const helper = new ArammetaHttpApiAxiosHelper(
+      { direct, proxy },
+      null,
+      () => 'direct-first',
+      () => 0,
+      async () => undefined
+    )
+
+    const result = await helper.getTierList()
+    expect(result.champions[0].championId).toBe(157)
+    expect(isArammetaBlockedByClient(blocked)).toBe(true)
+    expect(direct.get).toHaveBeenCalledTimes(ARAMMETA_ORIGINS.length)
+    expect(proxy.get).toHaveBeenCalledTimes(1)
+  })
+
   it('tries a direct connection before the app proxy', async () => {
     const direct = client((url) => {
       if (url.startsWith('https://arammeta.com')) return tierList

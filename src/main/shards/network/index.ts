@@ -7,7 +7,7 @@ import { type AkariLogger, LoggerFactoryMain } from '../logger-factory'
 import { MobxUtilsMain } from '../mobx-utils'
 import { SettingFactoryMain } from '../setting-factory'
 import type { SetterSettingService } from '../setting-factory/setter-setting-service'
-import { createNetworkAxiosClient } from './axios-client'
+import { type NetworkAxiosFetchOptions, createNetworkAxiosClient } from './axios-client'
 import {
   NETWORK_MAIN_NAMESPACE,
   NETWORK_SESSION_PARTITION,
@@ -28,6 +28,9 @@ export class NetworkMain implements IAkariShardInitDispose {
   private readonly _directSession = session.fromPartition('arammeta-direct', { cache: false })
   private _directProxyReady: Promise<void> | null = null
   private readonly _onSessionCreated = (electronSession: Session) => {
+    // The arammeta direct session must stay on mode "direct". Applying the app
+    // proxy here sends cdn.jsdelivr.net through a client that rejects it.
+    if (electronSession === this._directSession) return
     this._proxyController.addSession(electronSession)
   }
 
@@ -61,11 +64,15 @@ export class NetworkMain implements IAkariShardInitDispose {
     this._proxyController = new NetworkProxyController(this._context)
   }
 
-  createAxiosClient(defaults: CreateAxiosDefaults = {}) {
+  createAxiosClient(
+    defaults: CreateAxiosDefaults = {},
+    fetchOptions: NetworkAxiosFetchOptions = {}
+  ) {
     return createNetworkAxiosClient(
       this._context.electronSession,
       () => this._proxyController.waitUntilConfigured(),
-      defaults
+      defaults,
+      fetchOptions
     )
   }
 
@@ -74,8 +81,16 @@ export class NetworkMain implements IAkariShardInitDispose {
    * the OS proxy, or HTTPS_PROXY. arammeta.com is reachable from mainland China on
    * a direct connection and fails when that traffic is sent through a local proxy.
    */
-  createDirectAxiosClient(defaults: CreateAxiosDefaults = {}) {
-    return createNetworkAxiosClient(this._directSession, () => this._ensureDirectProxy(), defaults)
+  createDirectAxiosClient(
+    defaults: CreateAxiosDefaults = {},
+    fetchOptions: NetworkAxiosFetchOptions = {}
+  ) {
+    return createNetworkAxiosClient(
+      this._directSession,
+      () => this._ensureDirectProxy(),
+      defaults,
+      fetchOptions
+    )
   }
 
   private _ensureDirectProxy() {

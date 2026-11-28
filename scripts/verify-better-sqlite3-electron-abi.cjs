@@ -71,9 +71,12 @@ if (!String(variables.nodedir || '').includes('43.2.0') || variables.runtime !==
   process.exit(1)
 }
 
-if (!linksElectron || linksNode || variables.node_host_binary !== 'electron') {
+// Electron's win-x64 node.lib records its import DLL as node.exe. The
+// node-gyp delay-load hook binds that import to the running Electron process,
+// so a correct Electron ABI binary contains node.exe and not electron.exe.
+if (linksElectron || !linksNode) {
   console.error(
-    'better_sqlite3.node is not an Electron ABI build. It must link electron.exe and must not link node.exe.'
+    'better_sqlite3.node does not match an Electron node.lib import (expected node.exe, not electron.exe)'
   )
   process.exit(1)
 }

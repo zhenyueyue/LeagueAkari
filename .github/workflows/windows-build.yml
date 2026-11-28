@@ -36,7 +36,23 @@ jobs:
         run: corepack enable
 
       - name: Install dependencies
-        run: yarn install --immutable
+        # Skip lifecycle builds here. windows-latest ships Visual Studio 18, and the
+        # node-gyp bundled with better-sqlite3 13 does not recognize it. The next
+        # step compiles that module with node-gyp 13, which does.
+        run: yarn install --immutable --mode=skip-build
+
+      - name: Build better-sqlite3
+        shell: pwsh
+        run: |
+          npm install --global node-gyp@13.1.0
+          $nodeGyp = Join-Path (npm prefix -g) "node_modules/node-gyp/bin/node-gyp.js"
+          Push-Location node_modules/better-sqlite3
+          node $nodeGyp rebuild --release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+
+      - name: Install prebuilt native tooling
+        run: yarn rebuild @swc/core esbuild
 
       - name: Build Windows package
         run: yarn build:win

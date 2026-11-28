@@ -64,7 +64,7 @@ export interface OpggChampionAverageStats {
 }
 
 export interface OpggChampionTierData {
-  tier: number
+  tier: number | null
   rank: number
   rank_prev: number
   rank_prev_patch: number | null
@@ -84,6 +84,8 @@ export interface OpggChampionPositionStats {
   role_rate: number
   ban_rate: number
   kda: number
+  tier?: number
+  tier_label?: string
   tier_data: OpggChampionTierData
   total_place: never
   first_place: never

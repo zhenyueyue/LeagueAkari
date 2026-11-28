@@ -127,6 +127,7 @@ import { useTranslation } from 'i18next-vue'
 import { NButton, NScrollbar, NSpin } from 'naive-ui'
 import { computed } from 'vue'
 
+import { formatChampionTierText } from './champion-data-view-model'
 import { useOpgg } from './context'
 import { getTierRingColorClass, getTierTextColorClass } from './utils/theme'
 import OpggChampionAugments from './widgets/OpggChampionAugments.vue'
@@ -175,31 +176,10 @@ const stats = computed(() => {
 })
 
 const tierText = computed(() => {
-  if (!champion.value) {
-    return '-'
-  }
-
-  if (stats.value && 'tier_label' in stats.value && stats.value.tier_label) {
-    return stats.value.tier_label
-  }
-
-  const tierData = stats.value?.tier_data
-
-  if (!tierData) {
-    return '-'
-  }
-
-  if (tierData.tier === undefined) {
-    return '-'
-  }
-
-  if (tierData.tier === 0) {
-    return 'OP'
-  }
-
-  return t('opgg.champion.tierText', {
-    tier: tierData.tier
-  })
+  if (!champion.value) return '-'
+  const text = formatChampionTierText(stats.value)
+  if (text === '-' || stats.value?.tier_label || stats.value?.tier === 0) return text
+  return t('opgg.champion.tierText', { tier: text })
 })
 
 const isEmpty = computed(() => {

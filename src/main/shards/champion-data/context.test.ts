@@ -15,7 +15,6 @@ describe('champion data source feature gates', () => {
       opgg: true,
       qq101: true,
       aramkit: true,
-      arammayhem: true,
       arammeta: true,
       haidoubang: true
     })
@@ -33,7 +32,6 @@ describe('champion data source feature gates', () => {
       opgg: true,
       qq101: false,
       aramkit: true,
-      arammayhem: true,
       arammeta: true,
       haidoubang: true
     })
@@ -51,7 +49,6 @@ describe('champion data source feature gates', () => {
       opgg: false,
       qq101: true,
       aramkit: true,
-      arammayhem: true,
       arammeta: true,
       haidoubang: true
     })
@@ -65,15 +62,12 @@ describe('champion data source feature gates', () => {
         opggEnabled: true,
         qq101Enabled: true,
         aramkitConfigured: true,
-        aramkitEnabled: false,
-        arammayhemConfigured: false,
-        arammayhemEnabled: false
+        aramkitEnabled: false
       })
     ).toEqual({
       opgg: true,
       qq101: true,
       aramkit: false,
-      arammayhem: true,
       arammeta: true,
       haidoubang: true
     })

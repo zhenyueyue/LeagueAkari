@@ -50,12 +50,14 @@ export interface ArammetaChampionDetail {
   coreItems: ArammetaBuildOption[]
   boots: ArammetaBuildOption[]
   summonerSpells: ArammetaBuildOption[]
+  cached?: boolean
 }
 
 export interface ArammetaOverviewInput {
   patch: string | null
   champions: ArammetaChampionRow[]
   augments: ArammetaAugmentRow[]
+  cached?: boolean
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -195,13 +197,14 @@ export function parseArammetaChampionDetail(
   }
 }
 
-function metadata(patch: string | null): ChampionDataMetadata {
+function metadata(patch: string | null, cached = false): ChampionDataMetadata {
   return {
     source: 'arammeta',
     mode: 'aram_mayhem',
     patch,
     dataDate: null,
-    updatedAt: null
+    updatedAt: null,
+    cached
   }
 }
 
@@ -213,7 +216,7 @@ export function adaptArammetaOverview(input: ArammetaOverviewInput): ChampionDat
   const champions = ranked(input.champions)
   const augments = ranked(input.augments)
   return {
-    metadata: metadata(input.patch),
+    metadata: metadata(input.patch, input.cached),
     sections: {
       champions: champions.map((champion, index): ChampionOverviewItem => ({
         championId: champion.championId,
@@ -286,7 +289,7 @@ export function adaptArammetaDetails(detail: ArammetaChampionDetail, patch: stri
     performance: performance(pair)
   }))
   const details: ChampionDataDetails = {
-    metadata: metadata(patch),
+    metadata: metadata(patch, detail.cached),
     championId: detail.champion.championId,
     summary: overview.sections.champions[0],
     sections: {

@@ -61,6 +61,7 @@ import { computed } from 'vue'
 
 import { useChampionNameMatch } from '@main-window/composables/useChampionNameMatch'
 
+import { formatChampionTierText } from './champion-data-view-model'
 import { useOpgg } from './context'
 import { getTierTextColorClass } from './utils/theme'
 
@@ -143,16 +144,10 @@ const columns: DataTableColumns<OpggChampionItem> = [
           (p) => p.name.toUpperCase() === position.value?.toUpperCase()
         )
 
-        let tierText: string
-        if (positionData === undefined || positionData === null) {
-          tierText = '-'
-        } else if (positionData.stats?.tier_data?.tier === 0) {
-          tierText = 'OP'
-        } else if (positionData.stats?.tier_data?.tier) {
-          tierText = positionData.stats?.tier_data?.tier.toString()
-        } else {
-          tierText = '-'
-        }
+        const tierText =
+          positionData === undefined || positionData === null
+            ? '-'
+            : formatChampionTierText(positionData.stats)
 
         return (
           <span class={getTierTextColorClass(positionData?.stats?.tier_data?.tier)}>
@@ -161,18 +156,7 @@ const columns: DataTableColumns<OpggChampionItem> = [
         )
       }
 
-      let tierText: string
-      if (!row.average_stats) {
-        tierText = '-'
-      } else if (row.average_stats.tier_label) {
-        tierText = row.average_stats.tier_label
-      } else if (row.average_stats.tier === 0) {
-        tierText = 'OP'
-      } else if (row.average_stats.tier) {
-        tierText = row.average_stats.tier.toString()
-      } else {
-        tierText = '-'
-      }
+      const tierText = formatChampionTierText(row.average_stats)
 
       return (
         <span

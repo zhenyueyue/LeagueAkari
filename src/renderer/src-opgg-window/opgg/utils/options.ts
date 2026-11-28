@@ -38,7 +38,6 @@ const CHAMPION_DATA_SOURCE_HOME: Record<ChampionDataSourceId, string> = {
   opgg: 'https://op.gg',
   qq101: 'https://101.qq.com',
   aramkit: 'https://aramkit.cn/zh-CN',
-  arammayhem: 'https://arammayhem.com/zh-cn/',
   arammeta: 'https://arammeta.com/zh-cn/',
   haidoubang: 'https://haidoubang.com'
 }

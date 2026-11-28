@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   parseQq101ClassicTierList,
+  parseQq101MayhemChampionBuild,
   parseQq101MayhemPairSynergies,
   parseQq101TierList,
   toQq101ClassicPosition,
@@ -90,6 +91,49 @@ describe('QQ101 protocol adapter', () => {
           rankChange: -1
         }
       ]
+    })
+  })
+
+  it('maps a champion Mayhem build without inventing win rates for augments', () => {
+    const result = parseQq101MayhemChampionBuild(
+      envelope('15318', {
+        dtstatdate: '20261127',
+        augment_json: 'kGold:1|157|3078|kGold|0.2048#2|157|1077|kGold|0.188',
+        itemcore_json: JSON.stringify({
+          '1': { itemcore: '123430&3153&6333', winrate: 6172, showrate: 699 }
+        }),
+        itemshoes: '3006$0.4741$0.5842',
+        itemout: '1038$0.0542$0.6157',
+        skill_json: JSON.stringify({
+          '1': {
+            qwe: '1&3&2',
+            qwe_s: '3869',
+            qwe_w: '5552',
+            sks: { '1': { sk: '1&2&3&1&1&4', sk_s: '1312', sk_w: '5578' } }
+          }
+        })
+      })
+    )
+
+    expect(result.date).toBe('20261127')
+    expect(result.augments[0]).toMatchObject({
+      augmentId: 3078,
+      rarityTier: 2,
+      rank: 1,
+      pickRate: 0.2048
+    })
+    expect(result.cores[0]).toEqual({
+      itemIds: [123430, 3153, 6333],
+      winRate: 0.6172,
+      pickRate: 0.0699
+    })
+    expect(result.boots[0].itemIds).toEqual([3006])
+    expect(result.starting[0].itemIds).toEqual([1038])
+    expect(result.skills[0]).toMatchObject({
+      abilityPriority: ['Q', 'E', 'W'],
+      levelOrder: ['Q', 'W', 'E', 'Q', 'Q', 'R'],
+      games: 3869,
+      winRate: 0.5552
     })
   })
 

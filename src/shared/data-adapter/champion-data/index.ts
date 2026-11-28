@@ -1,5 +1,4 @@
 export * from './aramkit'
-export * from './arammayhem'
 export * from './arammeta'
 export * from './haidoubang'
 export * from './mayhem-augment-offers'

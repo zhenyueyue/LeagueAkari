@@ -55,6 +55,13 @@ export class ChampionDataIpcHandlers {
     })
     this._ipc.onCall(
       namespace,
+      'setArammetaRouteOrder',
+      async (_, order: 'direct-first' | 'proxy-first') => {
+        await settingService.set('arammetaRouteOrder', order)
+      }
+    )
+    this._ipc.onCall(
+      namespace,
       'setPreferences',
       async (_, preferences: Partial<ChampionDataPreferences>) => {
         await settingService.set('preferences', { ...settings.preferences, ...preferences })

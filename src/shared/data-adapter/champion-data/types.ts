@@ -2,10 +2,13 @@ export const CHAMPION_DATA_SOURCE_IDS = [
   'opgg',
   'qq101',
   'aramkit',
-  'arammayhem',
   'arammeta',
   'haidoubang'
 ] as const
+
+export function coerceChampionDataSourceId(value: unknown) {
+  return value === 'arammayhem' ? 'arammeta' : value
+}
 
 export type ChampionDataSourceId = (typeof CHAMPION_DATA_SOURCE_IDS)[number]
 
@@ -43,6 +46,8 @@ export interface ChampionDataQuery {
   patch?: string
   tier?: string | number
   position?: ChampionDataPosition
+  /** Skip a fresh saved copy and download again. */
+  bypassCache?: boolean
 }
 
 export type ChampionDataFallbackReason = 'source-disabled' | 'mode-unsupported' | 'request-failed'
@@ -104,6 +109,8 @@ export interface ChampionDataMetadata {
   patch: string | null
   dataDate: string | null
   updatedAt: string | null
+  /** True when this payload is a saved copy because the latest download failed. */
+  cached?: boolean
 }
 
 export interface ChampionPerformance {

@@ -24,7 +24,6 @@ opgg:
       opgg: OP.GG
       qq101: 101 国服
       aramkit: ARAMKit
-      arammayhem: ARAMMayhem
       arammeta: arammeta
       haidoubang: 海斗榜
     modes:
@@ -120,6 +119,8 @@ opgg:
     create: 创建
     noVersionFound: 未找到版本
     dataUnavailable: 当前数据源不支持此模式或暂不可用
+    dataRequestFailed: 无法下载英雄数据。请检查网络后重试。
+    cachedData: 最新数据下载失败，正在显示上次保存的 arammeta 数据。
     settings:
       title: 英雄数据设置
       enabled:
@@ -128,6 +129,11 @@ opgg:
       defaultSource:
         label: 默认数据源
         description: 窗口打开时优先使用的数据源；不可用的数据源会被禁用
+      arammetaRoute:
+        label: arammeta 连接方式
+        description: arammeta.com 直连可以打开，走部分代理会失败。默认先直连，失败后再走应用代理。
+        directFirst: 先直连，再代理
+        proxyFirst: 先代理，再直连
       flashPosition:
         label: 闪现位置偏好
         description: 在设置召唤师技能时，放置闪现的位置

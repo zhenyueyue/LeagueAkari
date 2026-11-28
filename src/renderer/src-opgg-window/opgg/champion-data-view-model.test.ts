@@ -2,6 +2,7 @@ import type { ChampionDataDetails, ChampionDataOverview } from '@shared/data-ada
 import { describe, expect, it } from 'vitest'
 
 import {
+  formatChampionTierText,
   toOpggChampionDetailsViewModel,
   toOpggChampionOverviewViewModel,
   toOpggMayhemAugmentsViewModel
@@ -70,7 +71,7 @@ describe('champion data legacy view model', () => {
       rank: 4,
       rank_prev: 6
     })
-    expect(result.data[0].average_stats?.tier_label).toBeUndefined()
+    expect(result.data[0].average_stats?.tier_label).toBe('T1')
   })
 
   it('keeps letter strength tiers as labels instead of OP.GG tier numbers', () => {
@@ -98,6 +99,117 @@ describe('champion data legacy view model', () => {
     expect(stats?.tier_label).toBe('S')
     expect(stats?.tier).toBeUndefined()
     expect(stats?.tier_data.tier).toBe(1)
+    expect(formatChampionTierText(stats)).toBe('S')
+  })
+
+  it('leaves Mayhem tiers empty when a source does not publish one', () => {
+    const overview: ChampionDataOverview = {
+      metadata: {
+        source: 'haidoubang',
+        mode: 'aram_mayhem',
+        patch: '16.23',
+        dataDate: null,
+        updatedAt: null
+      },
+      sections: {
+        champions: [
+          {
+            championId: 157,
+            position: 'none',
+            performance: { ...performance, strengthTier: null, rank: 1 },
+            counterChampionIds: []
+          }
+        ]
+      }
+    }
+    const stats = toOpggChampionOverviewViewModel(overview).data[0].average_stats
+    expect(stats?.tier).toBeUndefined()
+    expect(stats?.tier_label).toBeUndefined()
+    expect(stats?.tier_data.tier).toBeNull()
+    expect(formatChampionTierText(stats)).toBe('-')
+  })
+
+  it('shows qq101 tier labels instead of treating T0 as OP', () => {
+    const overview: ChampionDataOverview = {
+      metadata: {
+        source: 'qq101',
+        mode: 'ranked',
+        patch: '16.23',
+        dataDate: null,
+        updatedAt: null
+      },
+      sections: {
+        champions: [
+          {
+            championId: 75,
+            position: 'top',
+            performance: { ...performance, strengthTier: 'T0' },
+            counterChampionIds: []
+          },
+          {
+            championId: 157,
+            position: 'none',
+            performance: { ...performance, strengthTier: null },
+            counterChampionIds: []
+          }
+        ]
+      }
+    }
+    const rows = toOpggChampionOverviewViewModel(overview).data
+    expect(formatChampionTierText(rows[0].average_stats)).toBe('T0')
+    expect(formatChampionTierText(rows[0].positions?.[0].stats)).toBe('T0')
+    expect(formatChampionTierText(rows[1].average_stats)).toBe('-')
+  })
+
+  it('keeps OP.GG numeric tier 0 and arammeta labels', () => {
+    const opgg = toOpggChampionOverviewViewModel({
+      metadata: {
+        source: 'opgg',
+        mode: 'ranked',
+        patch: '16.23',
+        dataDate: null,
+        updatedAt: null
+      },
+      sections: {
+        champions: [
+          {
+            championId: 1,
+            position: 'top',
+            performance: { ...performance, strengthTier: 0 },
+            counterChampionIds: []
+          }
+        ]
+      }
+    }).data[0].average_stats
+    expect(formatChampionTierText(opgg)).toBe('OP')
+
+    const arammeta = toOpggChampionOverviewViewModel({
+      metadata: {
+        source: 'arammeta',
+        mode: 'aram_mayhem',
+        patch: '16.23',
+        dataDate: null,
+        updatedAt: null
+      },
+      sections: {
+        champions: [
+          {
+            championId: 2,
+            position: 'none',
+            performance: { ...performance, strengthTier: 'OP' },
+            counterChampionIds: []
+          },
+          {
+            championId: 3,
+            position: 'none',
+            performance: { ...performance, strengthTier: 'T1' },
+            counterChampionIds: []
+          }
+        ]
+      }
+    }).data
+    expect(formatChampionTierText(arammeta[0].average_stats)).toBe('OP')
+    expect(formatChampionTierText(arammeta[1].average_stats)).toBe('T1')
   })
 
   it('preserves build, rune, ability and relationship sections for the current UI', () => {

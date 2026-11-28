@@ -11,6 +11,7 @@ import { shallowReactive, shallowRef } from 'vue'
 export const useChampionDataStore = defineStore('shard:champion-data-renderer', () => {
   const settings = shallowReactive({
     preferredSource: 'opgg' as ChampionDataSourceId,
+    arammetaRouteOrder: 'direct-first' as 'direct-first' | 'proxy-first',
     preferences: {
       mode: 'ranked',
       position: 'top',
@@ -24,7 +25,6 @@ export const useChampionDataStore = defineStore('shard:champion-data-renderer', 
       opgg: { enabled: true },
       qq101: { enabled: false },
       aramkit: { enabled: true },
-      arammayhem: { enabled: true },
       arammeta: { enabled: true },
       haidoubang: { enabled: true }
     }

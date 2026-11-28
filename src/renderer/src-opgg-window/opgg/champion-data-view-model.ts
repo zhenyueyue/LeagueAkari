@@ -40,17 +40,44 @@ const LETTER_TIER_COLOR: Readonly<Record<string, number>> = {
 
 function tierNumber(value: string | number | null) {
   if (typeof value === 'number') return value
-  if (!value) return undefined
-  if (value.toUpperCase() === 'OP') return 0
-  const parsed = Number(value.match(/\d+/)?.[0])
-  return Number.isFinite(parsed) ? parsed : undefined
+  if (typeof value !== 'string') return undefined
+  const label = value.trim()
+  if (!label) return undefined
+  if (/^\d+$/.test(label)) return Number(label)
+  return undefined
 }
 
 function tierLabel(value: string | number | null) {
   if (typeof value !== 'string') return undefined
   const label = value.trim()
-  if (!label || label.toUpperCase() === 'OP' || /\d/.test(label)) return undefined
+  if (!label || /^\d+$/.test(label)) return undefined
   return label
+}
+
+function colorTier(value: string | number | null) {
+  if (typeof value === 'number') return value
+  if (typeof value !== 'string') return null
+  const label = value.trim()
+  if (!label) return null
+  if (label.toUpperCase() === 'OP') return 0
+  const letter = LETTER_TIER_COLOR[label.toUpperCase()]
+  if (letter !== undefined) return letter
+  const ranked = label.match(/^T(\d+)$/i)
+  if (ranked) return Number(ranked[1])
+  if (/^\d+$/.test(label)) return Number(label)
+  return null
+}
+
+export function formatChampionTierText(
+  stats?: {
+    tier?: number | null
+    tier_label?: string | null
+  } | null
+) {
+  if (stats?.tier_label) return stats.tier_label
+  if (stats?.tier === 0) return 'OP'
+  if (typeof stats?.tier === 'number') return String(stats.tier)
+  return '-'
 }
 
 function inferredWinsIfAvailable(performance: ChampionRecommendationPerformance) {
@@ -80,7 +107,7 @@ function averageStats(performance: ChampionPerformance): OpggChampionAverageStat
     ...(tier === undefined || label ? {} : { tier }),
     ...(performance.rank === null ? {} : { rank: performance.rank }),
     tier_data: {
-      tier: label ? (LETTER_TIER_COLOR[label.toUpperCase()] ?? tier ?? 0) : (tier ?? 0),
+      tier: colorTier(performance.strengthTier),
       rank,
       rank_prev: rank + (performance.rankChange ?? 0),
       rank_prev_patch: null
@@ -124,6 +151,8 @@ function positionItem(
       role_rate: share ?? performance.pickRate ?? 0,
       ban_rate: stats.ban_rate ?? 0,
       kda: stats.kda ?? 0,
+      ...(stats.tier_label ? { tier_label: stats.tier_label } : {}),
+      ...(stats.tier === undefined ? {} : { tier: stats.tier }),
       tier_data: stats.tier_data,
       total_place: undefined as never,
       first_place: undefined as never

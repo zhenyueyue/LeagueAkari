@@ -1,3 +1,4 @@
+import type { Qq101MayhemChampionBuild } from './qq101-protocol'
 import type {
   ChampionAbilityBuild,
   ChampionAugment,
@@ -401,7 +402,8 @@ export function adaptQq101MayhemOverview(input: Qq101MayhemInput): ChampionDataO
 
 export function adaptQq101MayhemDetails(
   input: Qq101MayhemInput,
-  championId: number
+  championId: number,
+  build?: Qq101MayhemChampionBuild | null
 ): ChampionDataDetails | null {
   const champion = input.champions.find((item) => item.championId === championId)
   if (!champion) return null
@@ -416,11 +418,76 @@ export function adaptQq101MayhemDetails(
         championIds: [championId, partner.championId],
         performance: recommendationPerformance(partner)
       })),
-      ...(input.augments
+      ...(build?.augments.length
         ? {
-            augments: input.augments
-              .filter((item) => augmentIds.has(item.augmentId))
-              .map(adaptMayhemAugment)
+            augments: build.augments.map((item) => ({
+              augmentId: item.augmentId,
+              tier: item.rarityTier,
+              rank: item.rank,
+              rankChange: null,
+              performanceScore: null,
+              performance: recommendationPerformance({ pickRate: item.pickRate, rank: item.rank }),
+              popularity: item.pickRate,
+              bestChampionIds: []
+            }))
+          }
+        : input.augments
+          ? {
+              augments: input.augments
+                .filter((item) => augmentIds.has(item.augmentId))
+                .map(adaptMayhemAugment)
+            }
+          : {}),
+      ...(build &&
+      (build.cores.length || build.completed.length || build.boots.length || build.starting.length)
+        ? {
+            itemBuilds: [
+              ...(build.starting.length
+                ? [
+                    {
+                      slot: 'starting' as const,
+                      options: build.starting.map((option) => ({
+                        itemIds: option.itemIds,
+                        performance: recommendationPerformance(option)
+                      }))
+                    }
+                  ]
+                : []),
+              ...(build.boots.length
+                ? [
+                    {
+                      slot: 'boots' as const,
+                      options: build.boots.map((option) => ({
+                        itemIds: option.itemIds,
+                        performance: recommendationPerformance(option)
+                      }))
+                    }
+                  ]
+                : []),
+              ...(build.cores.length || build.completed.length
+                ? [
+                    {
+                      slot: 'core' as const,
+                      options: [...build.cores, ...build.completed].map((option) => ({
+                        itemIds: option.itemIds,
+                        performance: recommendationPerformance(option)
+                      }))
+                    }
+                  ]
+                : [])
+            ]
+          }
+        : {}),
+      ...(build?.skills.length
+        ? {
+            abilityBuilds: build.skills.map((skill) => ({
+              abilityPriority: skill.abilityPriority,
+              levelOrder: skill.levelOrder,
+              performance: recommendationPerformance({
+                games: skill.games,
+                winRate: skill.winRate
+              })
+            }))
           }
         : {})
     }

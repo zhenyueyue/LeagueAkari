@@ -24,7 +24,6 @@ opgg:
       opgg: OP.GG
       qq101: 101 (CN)
       aramkit: ARAMKit
-      arammayhem: ARAMMayhem
       arammeta: arammeta
       haidoubang: 海斗榜
     modes:
@@ -120,6 +119,8 @@ opgg:
     create: Create
     noVersionFound: No version found
     dataUnavailable: The selected source does not support this mode or is unavailable
+    dataRequestFailed: Could not download champion data. Check the network and try again.
+    cachedData: Showing saved arammeta data because the latest download failed.
     settings:
       title: Champion Data Settings
       enabled:
@@ -128,6 +129,11 @@ opgg:
       defaultSource:
         label: Default Data Source
         description: The preferred source when opening the window; unavailable sources are disabled
+      arammetaRoute:
+        label: arammeta connection
+        description: arammeta.com opens on a direct connection and fails through some proxies. Try direct first, then the app proxy.
+        directFirst: Direct, then proxy
+        proxyFirst: Proxy, then direct
       flashPosition:
         label: Flash Position Preference
         description: The position for Flash when setting summoner spells

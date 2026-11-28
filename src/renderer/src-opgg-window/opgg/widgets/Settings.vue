@@ -40,6 +40,19 @@
         />
       </SettingsRow>
       <SettingsRow
+        :label="t('opgg.view.settings.arammetaRoute.label')"
+        :label-description="t('opgg.view.settings.arammetaRoute.description')"
+      >
+        <NSelect
+          size="small"
+          class="w-40!"
+          :value="championDataStore.settings.arammetaRouteOrder"
+          :options="arammetaRouteOptions"
+          :consistent-menu-width="false"
+          @update:value="setArammetaRouteOrder"
+        />
+      </SettingsRow>
+      <SettingsRow
         :label="t('opgg.view.settings.flashPosition.label')"
         :label-description="t('opgg.view.settings.flashPosition.description')"
         align="start"
@@ -81,6 +94,7 @@ import { useOpggStore } from '@opgg-window/shards/opgg/store'
 import SettingsRow from '@renderer-shared/components/SettingsRow.vue'
 import SettingsSection from '@renderer-shared/components/SettingsSection.vue'
 import { useInstance } from '@renderer-shared/shards'
+import { ChampionDataRenderer } from '@renderer-shared/shards/champion-data'
 import { useChampionDataStore } from '@renderer-shared/shards/champion-data/store'
 import { CHAMPION_DATA_SOURCE_IDS } from '@shared/data-adapter/champion-data'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
@@ -99,6 +113,16 @@ const os = useOpggStore()
 const championDataStore = useChampionDataStore()
 
 const wm = useInstance(WindowManagerRenderer)
+const championData = useInstance(ChampionDataRenderer)
+
+const arammetaRouteOptions = computed(() => [
+  { label: t('opgg.view.settings.arammetaRoute.directFirst'), value: 'direct-first' },
+  { label: t('opgg.view.settings.arammetaRoute.proxyFirst'), value: 'proxy-first' }
+])
+
+const setArammetaRouteOrder = (order: 'direct-first' | 'proxy-first') => {
+  void championData.setArammetaRouteOrder(order)
+}
 
 const { flashPosition, preferredSource, changeSource, setFlashPosition } = useOpgg()
 

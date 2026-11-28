@@ -52,7 +52,18 @@ jobs:
           Pop-Location
 
       - name: Install prebuilt native tooling
-        run: yarn rebuild @swc/core esbuild
+        shell: pwsh
+        run: |
+          # Do not use `yarn rebuild` here: it also retries better-sqlite3 with the old node-gyp.
+          Get-ChildItem -Path node_modules -Recurse -Filter install.js -ErrorAction SilentlyContinue |
+            Where-Object { $_.Directory.Name -eq 'esbuild' } |
+            ForEach-Object { node $_.FullName; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+          $swc = 'node_modules/@swc/core/postinstall.js'
+          if (Test-Path $swc) {
+            node $swc
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          node scripts/clear-electron-rebuild-metadata.cjs
 
       - name: Build Windows package
         run: yarn build:win

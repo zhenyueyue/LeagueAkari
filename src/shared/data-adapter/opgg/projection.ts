@@ -525,6 +525,14 @@ export function projectDetails(
 
     case 'aram_mayhem':
       result.kiwiAugmentGroups = kiwiGroups(champion, resources)
+
+      if (champion.build) {
+        fillWinRateDetails(result, champion.build.data)
+        // Mayhem has no rune page recommendations and ARAM matchups do not apply.
+        result.runes = []
+        result.counters = { recommended: [], all: [] }
+      }
+
       break
   }
 
@@ -546,15 +554,6 @@ export function projectDetails(
     Object.values(result.augmentGroups)
   ].some((items) => items.length > 0)
 
-  if (champion.mode === 'aram_mayhem') {
-    return {
-      kind: 'aram_mayhem',
-      summary,
-      hasContent: result.hasContent,
-      kiwiAugmentGroups: result.kiwiAugmentGroups
-    }
-  }
-
   const builds = {
     summary,
     hasContent: result.hasContent,
@@ -564,6 +563,15 @@ export function projectDetails(
     coreItems: result.coreItems,
     lastItems: result.lastItems,
     itemSet: result.itemSet
+  }
+
+  if (champion.mode === 'aram_mayhem') {
+    return {
+      ...builds,
+      kind: 'aram_mayhem',
+      summonerSpells: result.summonerSpells,
+      kiwiAugmentGroups: result.kiwiAugmentGroups
+    }
   }
   if (champion.mode === 'arena') {
     return {

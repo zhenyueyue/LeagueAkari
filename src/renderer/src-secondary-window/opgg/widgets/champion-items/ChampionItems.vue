@@ -25,7 +25,7 @@ const { t } = useTranslation()
 const groups = computed(() => {
   const details = champion.value
 
-  if (!details || details.kind === 'aram_mayhem') {
+  if (!details) {
     return []
   }
 

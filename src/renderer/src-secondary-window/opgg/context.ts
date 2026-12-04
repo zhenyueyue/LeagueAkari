@@ -40,7 +40,7 @@ export function provideOpggPage(id: () => number) {
 
   const importItemSet = computed(() => {
     const details = champion.value
-    const itemSet = details && details.kind !== 'aram_mayhem' ? details.itemSet : null
+    const itemSet = details ? details.itemSet : null
 
     return itemSet && (() => apply('items', itemSet.recommendationId))
   })

@@ -162,6 +162,28 @@ export class OpggChampionDataLoader {
     }
   }
 
+  /**
+   * OP.GG's ARAM: Mayhem build page shows its ARAM builds (Emerald+). Load the same data so
+   * Mayhem pages include summoner spells, skills and items, not only augments.
+   */
+  private async _loadMayhemBuild(championId: number, signal: AbortSignal) {
+    try {
+      const response = await this._api.getAramChampion('global', championId, {
+        tier: 'emerald_plus',
+        signal
+      })
+
+      return response.data
+    } catch (error) {
+      if (isAbortError(error)) {
+        throw error
+      }
+
+      this._logger.warn(`Failed to load OP.GG Mayhem builds for ${championId}`, error)
+      return null
+    }
+  }
+
   async loadChampion(
     overview: OpggLoadedOverview,
     championId: number,
@@ -175,9 +197,10 @@ export class OpggChampionDataLoader {
         return null
       }
 
-      const [response, augmentRarities] = await Promise.all([
+      const [response, augmentRarities, build] = await Promise.all([
         this._api.getAramMayhemChampionAugments(championId, { signal }),
-        overview.augmentRarities ?? this._loadAugmentRarities(signal)
+        overview.augmentRarities ?? this._loadAugmentRarities(signal),
+        this._loadMayhemBuild(championId, signal)
       ])
       signal.throwIfAborted()
 
@@ -187,7 +210,8 @@ export class OpggChampionDataLoader {
         mode: 'aram_mayhem',
         summary,
         augmentRarities: overview.augmentRarities,
-        response: response.data
+        response: response.data,
+        build
       }
     }
 

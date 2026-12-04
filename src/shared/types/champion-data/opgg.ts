@@ -143,8 +143,13 @@ export interface OpggArenaDetails extends OpggBuildDetails {
   >
 }
 
-export interface OpggMayhemDetails extends OpggDetailsBase {
+/**
+ * OP.GG has no dedicated Mayhem build API. Like OP.GG's own ARAM: Mayhem build page, builds
+ * (summoner spells, skills and items) come from its ARAM statistics; augments are Mayhem-specific.
+ */
+export interface OpggMayhemDetails extends OpggBuildDetails {
   kind: 'aram_mayhem'
+  summonerSpells: OpggRecommendation<OpggSummonerSpellBuild>[]
   kiwiAugmentGroups: {
     rarity: OpggKiwiAugmentRarity
     augments: OpggChampionDataKiwiAugment[]

@@ -1,6 +1,6 @@
 <template>
   <SettingsSection
-    v-if="champion && champion.kind !== 'aram_mayhem' && champion.skillMasteries.length"
+    v-if="champion && champion.skillMasteries.length"
     section-id="skill-order"
     :title="t('opgg.champion.abilityBuild')"
   >

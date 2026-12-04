@@ -44,13 +44,9 @@ export class OpggLoadoutExecutor {
 
     const details = snapshot.champion
 
-    if (details.kind === 'aram_mayhem') {
-      throw new Error('This mode does not provide loadout recommendations')
-    }
-
     if (request.kind === 'runes') {
-      if (details.kind === 'arena') {
-        throw new Error('Arena does not provide rune pages')
+      if (details.kind === 'arena' || details.kind === 'aram_mayhem') {
+        throw new Error('This mode does not provide rune pages')
       }
 
       const runes = details.runes.find((item) => item.recommendationId === request.recommendationId)

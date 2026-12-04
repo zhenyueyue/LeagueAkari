@@ -83,5 +83,7 @@ export type OpggLoadedChampion =
       mode: 'aram_mayhem'
       summary: OpggAramMayhemTiersResponse['data'][number]
       response: OpggAramMayhemChampionAugmentsResponse
+      /** OP.GG ARAM builds used for Mayhem spells, skills and items; null when unavailable. */
+      build: OpggAramChampionDetailsResponse | null
       augmentRarities: ReadonlyMap<number, OpggMetaAugment['rarity']> | null
     }

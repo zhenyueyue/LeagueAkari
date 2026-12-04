@@ -1,11 +1,6 @@
 <template>
   <SettingsSection
-    v-if="
-      champion &&
-      champion.kind !== 'arena' &&
-      champion.kind !== 'aram_mayhem' &&
-      champion.summonerSpells.length
-    "
+    v-if="champion && champion.kind !== 'arena' && champion.summonerSpells.length"
     section-id="summoner-spells"
     :title="t('opgg.champion.spells')"
   >

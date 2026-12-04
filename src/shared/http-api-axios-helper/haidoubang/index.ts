@@ -62,11 +62,31 @@ export class HaidoubangHttpApiAxiosHelper {
     return match
   }
 
+  /**
+   * 海斗榜 moved the hero board from `/snapshots/{generation}/{patch}/board.json` to
+   * `/snapshots/{generation}/views/board-v1/{patch}/board.json`. Try the current location first and
+   * fall back to the old one for older snapshots.
+   */
+  private async _getBoard(
+    resolved: { generation: string; patch: string },
+    options: HaidoubangRequestOptions
+  ) {
+    const generation = encodeURIComponent(resolved.generation)
+    const patch = encodeURIComponent(resolved.patch)
+
+    try {
+      return await this._get(`/snapshots/${generation}/views/board-v1/${patch}/board.json`, options)
+    } catch (error) {
+      if (axios.isCancel(error) || options.signal?.aborted) throw error
+      return this._get(`/snapshots/${resolved.generation}/${resolved.patch}/board.json`, options)
+    }
+  }
+
   async getOverview(patch: string | undefined, options: HaidoubangRequestOptions = {}) {
     const resolved = await this._resolvePatch(patch, options)
     const root = `/snapshots/${resolved.generation}/${resolved.patch}`
     const [board, augments] = await Promise.all([
-      this._get(`${root}/board.json`, options),
+      this._getBoard(resolved, options),
       this._get(`${root}/augment-board.json`, options)
     ])
     return {

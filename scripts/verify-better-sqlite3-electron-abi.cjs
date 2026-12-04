@@ -17,11 +17,18 @@ function readVersion(packageName) {
   ).version
 }
 
+function readElectronAbi() {
+  return fs
+    .readFileSync(path.join(repoRoot, 'node_modules', 'electron', 'abi_version'), 'utf8')
+    .trim()
+}
+
 const configPath = path.join(path.dirname(addonPath), '..', 'config.gypi')
 const config = JSON.parse(fs.readFileSync(configPath, 'utf8').replace(/^#[^\n]*\n/, ''))
 const variables = config.variables || {}
 const electronVersion = readVersion('electron')
 const sqliteVersion = readVersion('better-sqlite3')
+const expectedAbi = readElectronAbi()
 const addon = fs.readFileSync(addonPath)
 const text = addon.toString('latin1')
 const linksElectron = text.includes('electron.exe')
@@ -34,6 +41,7 @@ console.log(
     {
       electronVersion,
       sqliteVersion,
+      expectedAbi,
       addonPath: path.relative(repoRoot, addonPath),
       bytes: addon.length,
       linksElectron,
@@ -51,23 +59,22 @@ console.log(
   )
 )
 
-if (electronVersion !== '43.2.0' || sqliteVersion !== '13.0.2') {
+if (String(variables.target) !== electronVersion) {
   console.error(
-    `Expected better-sqlite3 13.0.2 built for Electron 43.2.0, got better-sqlite3 ${sqliteVersion} and Electron ${electronVersion}`
+    `better_sqlite3.node target is ${variables.target}, expected installed Electron ${electronVersion} (better-sqlite3 ${sqliteVersion})`
   )
   process.exit(1)
 }
 
-// Electron 43.2.0 headers report NODE_MODULE_VERSION 148. Node 24 is 137.
-if (moduleAbi !== '148' || moduleAbi === hostNodeAbi || variables.target !== '43.2.0') {
+if (moduleAbi !== expectedAbi || moduleAbi === hostNodeAbi) {
   console.error(
-    `better_sqlite3.node was not built against Electron 43.2.0 ABI 148 (module ABI ${moduleAbi}, host ABI ${hostNodeAbi}, target ${variables.target})`
+    `better_sqlite3.node ABI ${moduleAbi} does not match Electron ${electronVersion} ABI ${expectedAbi} (host Node ABI ${hostNodeAbi})`
   )
   process.exit(1)
 }
 
-if (!String(variables.nodedir || '').includes('43.2.0') || variables.runtime !== 'electron') {
-  console.error('node-gyp config did not use the Electron 43.2.0 headers')
+if (!String(variables.nodedir || '').includes(electronVersion) || variables.runtime !== 'electron') {
+  console.error(`node-gyp config did not use the Electron ${electronVersion} headers`)
   process.exit(1)
 }
 

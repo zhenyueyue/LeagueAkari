@@ -57,6 +57,7 @@ jobs:
           }
 
       - name: Rebuild better-sqlite3 for Electron
+        id: sqlite
         shell: pwsh
         run: |
           # The published package ships prebuilds/win32-x64.node, and binding.gyp
@@ -67,23 +68,32 @@ jobs:
           npm install --global node-gyp@13.1.0
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $nodeGyp = Join-Path (npm prefix -g) "node_modules/node-gyp/bin/node-gyp.js"
+          $electronVersion = node -p "require('./node_modules/electron/package.json').version"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $sqliteVersion = node -p "require('./node_modules/better-sqlite3/package.json').version"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $electronVersion = $electronVersion.Trim()
+          $sqliteVersion = $sqliteVersion.Trim()
+          Write-Output "Building better-sqlite3 $sqliteVersion for Electron $electronVersion"
           $env:npm_config_runtime = 'electron'
-          $env:npm_config_target = '43.2.0'
+          $env:npm_config_target = $electronVersion
           $env:npm_config_disturl = 'https://electronjs.org/headers'
           $env:npm_config_arch = 'x64'
           $env:npm_config_force_build = '1'
           $env:npm_config_node_host_binary = 'electron'
           Push-Location node_modules/better-sqlite3
-          node $nodeGyp rebuild --release --force_build=1 --runtime=electron --target=43.2.0 --arch=x64 --dist-url=https://electronjs.org/headers --node_host_binary=electron
+          node $nodeGyp rebuild --release --force_build=1 --runtime=electron --target=$electronVersion --arch=x64 --dist-url=https://electronjs.org/headers --node_host_binary=electron
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
           node scripts/verify-better-sqlite3-electron-abi.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $artifactName = "better-sqlite3-$sqliteVersion-electron-$electronVersion-win32-x64"
+          "artifact_name=$artifactName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Upload Electron better-sqlite3 addon
         uses: actions/upload-artifact@v7
         with:
-          name: better-sqlite3-13.0.2-electron-43.2.0-win32-x64
+          name: ${{ steps.sqlite.outputs.artifact_name }}
           path: node_modules/better-sqlite3/build/Release/better_sqlite3.node
           if-no-files-found: error
           retention-days: 14

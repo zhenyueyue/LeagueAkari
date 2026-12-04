@@ -42,6 +42,8 @@ export class AugmentAdvisorState {
   isScanning = false
   ocrAvailable = false
   previewActive = false
+  /** Whether the League of Legends game window is currently the foreground window. */
+  gameForeground = false
   lastOcrDurationMs: number | null = null
   lastError: string | null = null
 
@@ -75,6 +77,10 @@ export class AugmentAdvisorState {
 
   setPreviewActive(active: boolean) {
     this.previewActive = active
+  }
+
+  setGameForeground(foreground: boolean) {
+    this.gameForeground = foreground
   }
 
   setLastOcrDurationMs(durationMs: number | null) {

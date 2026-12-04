@@ -29,6 +29,8 @@ export interface AugmentOcrScanResult {
   foundWindow: boolean
   /** True when the title strip pixels have not meaningfully changed since the previous scan. */
   unchanged: boolean
+  /** Whether the League game window was in front during the scan; undefined when unknown. */
+  gameForeground?: boolean
   lines: OcrPositionedLine[]
   bandRect: AugmentScreenBand | null
   /** Normalized cursor X within the capture band (0..1) at scan time. */
@@ -108,6 +110,38 @@ using System.Runtime.InteropServices;
 public static class AkariFastFrameHelper {
   [DllImport("user32.dll")]
   public static extern bool SetProcessDPIAware();
+
+  [DllImport("user32.dll")]
+  private static extern IntPtr GetForegroundWindow();
+
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
+
+  [DllImport("user32.dll")]
+  private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+  // True only when the League of Legends game window (not the desktop, a browser or the client)
+  // is the current foreground window.
+  public static bool IsLeagueGameForeground() {
+    IntPtr hwnd = GetForegroundWindow();
+    if (hwnd == IntPtr.Zero) return false;
+
+    System.Text.StringBuilder className = new System.Text.StringBuilder(256);
+    if (GetClassName(hwnd, className, className.Capacity) > 0 && className.ToString() == "RiotWindowClass") {
+      return true;
+    }
+
+    uint pid;
+    GetWindowThreadProcessId(hwnd, out pid);
+    if (pid == 0) return false;
+    try {
+      using (System.Diagnostics.Process process = System.Diagnostics.Process.GetProcessById((int)pid)) {
+        return string.Equals(process.ProcessName, "League of Legends", StringComparison.OrdinalIgnoreCase);
+      }
+    } catch {
+      return false;
+    }
+  }
 
   public static byte[] ComputeSignature(Bitmap bmp) {
     const int cols = 32;
@@ -253,6 +287,13 @@ while ($true) {
       continue
     }
 
+    if ($req.action -eq 'foreground') {
+      $resp = @{ ok = $true; unchanged = $false; lines = @(); foreground = [AkariFastFrameHelper]::IsLeagueGameForeground(); durationMs = [int]$sw.ElapsedMilliseconds }
+      [Console]::Out.WriteLine(($resp | ConvertTo-Json -Compress -Depth 4))
+      [Console]::Out.Flush()
+      continue
+    }
+
     if ($req.action -eq 'reset') {
       $lastSignature = $null
       $resp = @{ ok = $true; unchanged = $false; lines = @(); durationMs = [int]$sw.ElapsedMilliseconds }
@@ -279,6 +320,16 @@ while ($true) {
       $rw = [Math]::Max(1, [int]$req.rect.width)
       $rh = [Math]::Max(1, [int]$req.rect.height)
       $forceOcr = [bool]$req.forceOcr
+      $gameForeground = [AkariFastFrameHelper]::IsLeagueGameForeground()
+
+      # Only look at the screen while the game itself is in front. Otherwise the desktop or a
+      # browser would be captured and could produce stale or false augment offers.
+      if (-not $forceOcr -and -not $gameForeground) {
+        $resp = @{ ok = $true; unchanged = $false; lines = @(); foreground = $false; durationMs = [int]$sw.ElapsedMilliseconds }
+        [Console]::Out.WriteLine(($resp | ConvertTo-Json -Compress -Depth 4))
+        [Console]::Out.Flush()
+        continue
+      }
 
       $bmp = New-Object System.Drawing.Bitmap($rw, $rh, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
       $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -291,6 +342,7 @@ while ($true) {
             ok = $true
             unchanged = $true
             lines = @()
+            foreground = $gameForeground
             durationMs = [int]$sw.ElapsedMilliseconds
           }
           [Console]::Out.WriteLine(($resp | ConvertTo-Json -Compress -Depth 4))
@@ -316,6 +368,7 @@ while ($true) {
         ok = $true
         unchanged = $false
         lines = $lines
+        foreground = $gameForeground
         durationMs = [int]$sw.ElapsedMilliseconds
       }
       [Console]::Out.WriteLine(($resp | ConvertTo-Json -Compress -Depth 4))
@@ -352,6 +405,8 @@ interface WorkerResponse {
   ok: boolean
   unchanged: boolean
   lines: OcrPositionedLine[]
+  /** Whether the League game window was the foreground window, when the worker checked it. */
+  foreground?: boolean
   durationMs: number
   error?: string
 }
@@ -377,6 +432,16 @@ export class AugmentOcrExecutor {
     if (!this.isSupported()) return false
     const result = await this._sendCommand({ action: 'ping', languageTag: languageTag ?? '' })
     return result.ok
+  }
+
+  /**
+   * Asks the worker whether the League game window is the foreground window.
+   * Returns null when it cannot tell right now (unsupported platform or a scan is in flight).
+   */
+  async isGameForeground(): Promise<boolean | null> {
+    if (!this.isSupported() || this._busy) return null
+    const result = await this._sendCommand({ action: 'foreground' })
+    return result.ok && typeof result.foreground === 'boolean' ? result.foreground : null
   }
 
   resetFrameCache() {
@@ -462,10 +527,25 @@ export class AugmentOcrExecutor {
         })
 
         if (gdiOcr.ok) {
+          if (gdiOcr.foreground === false && !forceOcr) {
+            return {
+              ok: true,
+              foundWindow: false,
+              unchanged: false,
+              gameForeground: false,
+              lines: [],
+              bandRect: null,
+              cursorBandX,
+              cursorScreenY,
+              durationMs: Date.now() - startedAt
+            }
+          }
+
           return {
             ok: true,
             foundWindow: true,
             unchanged: gdiOcr.unchanged,
+            gameForeground: gdiOcr.foreground,
             lines: gdiOcr.lines,
             bandRect,
             cursorBandX,
@@ -606,6 +686,7 @@ export class AugmentOcrExecutor {
         const parsed = JSON.parse(line) as {
           ok?: boolean
           unchanged?: boolean
+          foreground?: boolean
           lines?: unknown
           durationMs?: number
           error?: string
@@ -624,6 +705,7 @@ export class AugmentOcrExecutor {
           ok: Boolean(parsed.ok),
           unchanged: Boolean(parsed.unchanged),
           lines,
+          foreground: typeof parsed.foreground === 'boolean' ? parsed.foreground : undefined,
           durationMs: typeof parsed.durationMs === 'number' ? parsed.durationMs : 0,
           error: typeof parsed.error === 'string' ? parsed.error : undefined
         })

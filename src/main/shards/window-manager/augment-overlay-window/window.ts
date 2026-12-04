@@ -186,6 +186,12 @@ export class AkariAugmentOverlayWindow extends BaseAkariWindow<
         return false
       }
 
+      // Only decide to pop up while the game window itself is in front. Switching to the desktop
+      // or a browser hides the overlay; it comes back when the game is focused again.
+      if (!this._context.augmentAdvisor.state.gameForeground) {
+        return false
+      }
+
       const result = this._context.augmentAdvisor.state.result
       return Boolean(result && result.offers.length > 0)
     })

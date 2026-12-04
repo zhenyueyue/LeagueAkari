@@ -1,3 +1,4 @@
+import { NATIVE_SUPPORT } from '@main/native'
 import {
   type AugmentAdvisorMode,
   type AugmentCatalogEntry,
@@ -26,6 +27,7 @@ import type { AugmentOcrExecutor } from './ocr-executor'
 const LIVE_POLL_INTERVAL_MS = 2_000
 const OCR_ACTIVE_OFFER_INTERVAL_MS = 350
 const OCR_IDLE_INTERVAL_MS = 800
+const FOREGROUND_POLL_INTERVAL_MS = 400
 const MAX_AUTO_SELECTED_AUGMENTS = 4
 const ARENA_SOURCE_ORDER: readonly ChampionDataSourceId[] = ['opgg']
 
@@ -102,6 +104,8 @@ function stripHtmlTags(raw: string | undefined | null): string {
 
 export class AugmentAdvisorController {
   private _pollTimer: ReturnType<typeof setInterval> | null = null
+  private _foregroundTimer: ReturnType<typeof setInterval> | null = null
+  private _checkingForeground = false
   private _ocrTimer: ReturnType<typeof setTimeout> | null = null
   private _polling = false
   private _ocrScanning = false
@@ -131,12 +135,17 @@ export class AugmentAdvisorController {
     this._watchSettings()
     await this._checkOcrAvailability()
     this._startPolling()
+    this._startForegroundPolling()
   }
 
   stop() {
     if (this._pollTimer) {
       clearInterval(this._pollTimer)
       this._pollTimer = null
+    }
+    if (this._foregroundTimer) {
+      clearInterval(this._foregroundTimer)
+      this._foregroundTimer = null
     }
     this._stopOcrLoop()
     this._context.keyboardShortcuts.unregisterByTargetId(this._scanShortcutTargetId)
@@ -425,6 +434,57 @@ export class AugmentAdvisorController {
     this._pollTimer = setInterval(() => void this._poll(), LIVE_POLL_INTERVAL_MS)
   }
 
+  private _startForegroundPolling() {
+    if (this._foregroundTimer) return
+    this._foregroundTimer = setInterval(
+      () => void this._refreshGameForeground(),
+      FOREGROUND_POLL_INTERVAL_MS
+    )
+  }
+
+  /**
+   * Tracks whether the game window is in front, so the overlay only appears over the game and
+   * never over the desktop or a browser after the player switches away.
+   */
+  private async _refreshGameForeground() {
+    if (this._checkingForeground) return
+    if (!this._context.settings.enabled || !this._context.state.activeMode) {
+      if (this._context.state.gameForeground) {
+        this._context.state.setGameForeground(false)
+      }
+      return
+    }
+
+    this._checkingForeground = true
+    try {
+      const foreground = await this._detectGameForeground()
+      if (foreground !== null && foreground !== this._context.state.gameForeground) {
+        this._context.state.setGameForeground(foreground)
+      }
+    } catch (error) {
+      this._context.logger.warn(`Failed to check game foreground: ${formatError(error)}`)
+    } finally {
+      this._checkingForeground = false
+    }
+  }
+
+  private async _detectGameForeground(): Promise<boolean | null> {
+    if (NATIVE_SUPPORT.isProcessForeground.available) {
+      return this._context.gameClient.isGameClientForegroundCached()
+    }
+
+    if (this._ocrExecutor.isSupported()) {
+      // While the OCR loop runs, every scan already reports the foreground state.
+      if (this._ocrTimer || this._ocrScanning) {
+        return null
+      }
+      return this._ocrExecutor.isGameForeground()
+    }
+
+    // No way to tell on this platform: keep the previous always-allowed behavior.
+    return true
+  }
+
   private async _poll() {
     if (this._polling) return
     if (!this._context.settings.enabled || this._context.state.previewActive) return
@@ -554,6 +614,19 @@ export class AugmentAdvisorController {
     try {
       const scan = await this._ocrExecutor.scanAugmentCards({ forceOcr: isManualTrigger })
       this._context.state.setLastOcrDurationMs(scan.durationMs)
+
+      if (
+        typeof scan.gameForeground === 'boolean' &&
+        !NATIVE_SUPPORT.isProcessForeground.available
+      ) {
+        this._context.state.setGameForeground(scan.gameForeground)
+      }
+
+      // The game is not in front: do not treat the missing cards as "closed" (that would record a
+      // fake pick), keep the last offers and let the overlay hide until the game is back in front.
+      if (scan.gameForeground === false && !isManualTrigger) {
+        return Boolean(this._context.state.result)
+      }
 
       if (!scan.ok) {
         this._context.state.setLastError(scan.error ?? 'OCR scan failed')

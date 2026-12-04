@@ -6,7 +6,9 @@
       v-if="appCommon.isMacOS"
       class="w-(--la-mac-titlebar-safe-left) shrink-0 [-webkit-app-region:no-drag]"
     />
-    <div class="flex min-w-0 flex-1 items-stretch gap-4 px-2">
+    <!-- Tabs shrink (labels marquee) instead of filling the whole bar, so the spacer below always
+         leaves a real drag area. With 6 source tabs the strip used to cover nearly all of it. -->
+    <div class="flex min-w-0 shrink items-stretch gap-3 pl-2">
       <NTooltip v-for="tab in tabs" :key="tab.id" placement="bottom" :disabled="tab.enabled">
         <template #trigger>
           <span
@@ -62,6 +64,7 @@
         {{ t('opgg.sources.disabled') }}
       </NTooltip>
     </div>
+    <div class="min-w-16 flex-1" aria-hidden="true" />
 
     <div
       class="flex h-full shrink-0 items-center justify-end transition-all duration-300 ease-in-out"

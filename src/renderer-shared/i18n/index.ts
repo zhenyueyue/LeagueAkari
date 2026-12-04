@@ -1,5 +1,6 @@
 import commonEn from '@shared/i18n/en/common.yaml'
 import activityEn from '@shared/i18n/en/renderer/activity.yaml'
+import augmentAdvisorEn from '@shared/i18n/en/renderer/augment-advisor.yaml'
 import automationEn from '@shared/i18n/en/renderer/automation.yaml'
 import cdTimerEn from '@shared/i18n/en/renderer/cd-timer.yaml'
 import gameAssetsEn from '@shared/i18n/en/renderer/game-assets.yaml'
@@ -17,6 +18,7 @@ import tabBarEn from '@shared/i18n/en/renderer/tab-bar.yaml'
 import toolkitEn from '@shared/i18n/en/renderer/toolkit.yaml'
 import commonZhCN from '@shared/i18n/zh-CN/common.yaml'
 import activityZhCN from '@shared/i18n/zh-CN/renderer/activity.yaml'
+import augmentAdvisorZhCN from '@shared/i18n/zh-CN/renderer/augment-advisor.yaml'
 import automationZhCN from '@shared/i18n/zh-CN/renderer/automation.yaml'
 import cdTimerZhCN from '@shared/i18n/zh-CN/renderer/cd-timer.yaml'
 import gameAssetsZhCN from '@shared/i18n/zh-CN/renderer/game-assets.yaml'
@@ -66,6 +68,7 @@ const rendererEn = mergeRendererResources(
   opggEn,
   qq101En,
   cdTimerEn,
+  augmentAdvisorEn,
   notificationsEn
 )
 
@@ -85,6 +88,7 @@ const rendererZhCN = mergeRendererResources(
   opggZhCN,
   qq101ZhCN,
   cdTimerZhCN,
+  augmentAdvisorZhCN,
   notificationsZhCN
 )
 

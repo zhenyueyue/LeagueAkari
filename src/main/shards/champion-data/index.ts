@@ -252,6 +252,21 @@ export class ChampionDataMain implements IAkariShardInitDispose {
     this._protocolController.unregister()
   }
 
+  loadOverview(query: Parameters<ChampionDataServiceController['loadOverview']>[0]) {
+    return this._service.loadOverview(query)
+  }
+
+  loadPatches(query: Parameters<ChampionDataServiceController['loadPatches']>[0]) {
+    return this._service.loadPatches(query)
+  }
+
+  loadDetails(
+    query: Parameters<ChampionDataServiceController['loadDetails']>[0],
+    championId: number
+  ) {
+    return this._service.loadDetails(query, championId)
+  }
+
   private _createHttpClient(defaults: Parameters<NetworkMain['createAxiosClient']>[0] = {}) {
     const http = this._network.createAxiosClient({
       timeout: 8_000,

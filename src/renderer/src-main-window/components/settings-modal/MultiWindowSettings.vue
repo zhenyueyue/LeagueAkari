@@ -260,6 +260,167 @@
           </div>
         </template>
       </SettingsSection>
+
+      <SettingsSection
+        section-id="multi-window.augment-overlay"
+        :title="t('augmentAdvisor.settings.title')"
+      >
+        <SettingsRow
+          setting-id="multi-window.augment-overlay.enabled"
+          :label="t('augmentAdvisor.settings.enabled.label')"
+          :label-description="t('augmentAdvisor.settings.enabled.description')"
+          :label-width="400"
+        >
+          <NSwitch
+            size="small"
+            :value="aas.settings.enabled && aows.settings.enabled"
+            @update:value="
+              (val) => {
+                aa.setEnabled(val)
+                wm.augmentOverlayWindow.setEnabled(val)
+              }
+            "
+          />
+        </SettingsRow>
+        <SettingsRow
+          setting-id="multi-window.augment-overlay.auto-ocr"
+          :disabled="!aas.settings.enabled"
+          :label="t('augmentAdvisor.settings.autoOcr.label')"
+          :label-description="t('augmentAdvisor.settings.autoOcr.description')"
+          :label-width="400"
+        >
+          <NSwitch
+            size="small"
+            :disabled="!aas.settings.enabled"
+            :value="aas.settings.autoOcrEnabled"
+            @update:value="(val) => aa.setAutoOcrEnabled(val)"
+          />
+        </SettingsRow>
+        <SettingsRow
+          setting-id="multi-window.augment-overlay.auto-show"
+          :disabled="!aas.settings.enabled"
+          :label="t('augmentAdvisor.settings.autoShow.label')"
+          :label-description="t('augmentAdvisor.settings.autoShow.description')"
+          :label-width="400"
+        >
+          <NSwitch
+            size="small"
+            :disabled="!aas.settings.enabled"
+            :value="aas.settings.autoShowOverlay"
+            @update:value="(val) => aa.setAutoShowOverlay(val)"
+          />
+        </SettingsRow>
+        <SettingsRow
+          setting-id="multi-window.augment-overlay.click-through"
+          :disabled="!aas.settings.enabled"
+          :label="t('augmentAdvisor.settings.clickThrough.label')"
+          :label-description="t('augmentAdvisor.settings.clickThrough.description')"
+          :label-width="400"
+        >
+          <NSwitch
+            size="small"
+            :disabled="!aas.settings.enabled"
+            :value="aows.settings.clickThrough"
+            @update:value="(val) => wm.augmentOverlayWindow.setClickThrough(val)"
+          />
+        </SettingsRow>
+        <SettingsRow
+          setting-id="multi-window.augment-overlay.align-to-cards"
+          :disabled="!aas.settings.enabled"
+          :label="t('augmentAdvisor.settings.alignToCards.label')"
+          :label-description="t('augmentAdvisor.settings.alignToCards.description')"
+          :label-width="400"
+        >
+          <NSwitch
+            size="small"
+            :disabled="!aas.settings.enabled"
+            :value="aows.settings.alignToCards"
+            @update:value="(val) => wm.augmentOverlayWindow.setAlignToCards(val)"
+          />
+        </SettingsRow>
+        <SettingsRow
+          setting-id="multi-window.augment-overlay.scan-shortcut"
+          :disabled="!aas.settings.enabled"
+          :label="t('augmentAdvisor.settings.scanShortcut.label')"
+          :label-description="t('augmentAdvisor.settings.scanShortcut.description')"
+          :label-width="400"
+        >
+          <ShortcutSelector
+            :disabled="!aas.settings.enabled"
+            :target-id="AugmentAdvisorRenderer.SCAN_SHORTCUT_TARGET_ID"
+            :shortcut="aas.settings.scanShortcut"
+            @update:shortcut="(id) => aa.setScanShortcut(id)"
+          />
+        </SettingsRow>
+        <SettingsRow
+          setting-id="multi-window.augment-overlay.show-shortcut"
+          :disabled="!aas.settings.enabled"
+          :label="t('augmentAdvisor.settings.showShortcut.label')"
+          :label-description="t('augmentAdvisor.settings.showShortcut.description')"
+          :label-width="400"
+        >
+          <ShortcutSelector
+            :disabled="!aas.settings.enabled"
+            :target-id="AkariAugmentOverlayWindow.SHOW_WINDOW_SHORTCUT_TARGET_ID"
+            :shortcut="aows.settings.showShortcut"
+            @update:shortcut="(id) => wm.augmentOverlayWindow.setShowShortcut(id)"
+          />
+        </SettingsRow>
+        <SettingsRow
+          setting-id="multi-window.augment-overlay.reset-position"
+          :disabled="!aas.settings.enabled"
+          :label="t('augmentAdvisor.settings.resetPosition.label')"
+          :label-description="t('augmentAdvisor.settings.resetPosition.description')"
+          :label-width="400"
+        >
+          <NButton
+            size="small"
+            type="warning"
+            secondary
+            :disabled="!aas.settings.enabled"
+            @click="() => wm.augmentOverlayWindow.resetPosition()"
+          >
+            {{ t('augmentAdvisor.settings.resetPosition.button') }}
+          </NButton>
+        </SettingsRow>
+        <SettingsRow
+          setting-id="multi-window.augment-overlay.preview"
+          :disabled="!aas.settings.enabled"
+          :label="t('augmentAdvisor.settings.preview.label')"
+          :label-description="t('augmentAdvisor.settings.preview.description')"
+          :label-width="400"
+        >
+          <div class="flex flex-wrap justify-end gap-2">
+            <NButton
+              size="small"
+              type="primary"
+              secondary
+              :disabled="!aas.settings.enabled"
+              @click="() => aa.startPreview('aram_mayhem')"
+            >
+              {{ t('augmentAdvisor.settings.preview.mayhemButton') }}
+            </NButton>
+            <NButton
+              size="small"
+              type="info"
+              secondary
+              :disabled="!aas.settings.enabled"
+              @click="() => aa.startPreview('arena')"
+            >
+              {{ t('augmentAdvisor.settings.preview.arenaButton') }}
+            </NButton>
+            <NButton
+              v-if="aas.previewActive"
+              size="small"
+              type="warning"
+              secondary
+              @click="() => aa.stopPreview()"
+            >
+              {{ t('augmentAdvisor.settings.preview.stopButton') }}
+            </NButton>
+          </div>
+        </SettingsRow>
+      </SettingsSection>
     </div>
   </NScrollbar>
 </template>
@@ -269,13 +430,17 @@ import SettingsRow from '@renderer-shared/components/settings-navigation/Setting
 import SettingsSection from '@renderer-shared/components/settings-navigation/SettingsSection.vue'
 import { useInstance } from '@renderer-shared/shards'
 import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
+import { AugmentAdvisorRenderer } from '@renderer-shared/shards/augment-advisor'
+import { useAugmentAdvisorStore } from '@renderer-shared/shards/augment-advisor/store'
 import {
+  AkariAugmentOverlayWindow,
   AkariCdTimerWindow,
+  AkariOngoingGameWindow,
   AkariSecondaryWindow,
   WindowManagerRenderer
 } from '@renderer-shared/shards/window-manager'
-import { AkariOngoingGameWindow } from '@renderer-shared/shards/window-manager'
 import {
+  useAugmentOverlayWindowStore,
   useCdTimerWindowStore,
   useOngoingGameWindowStore,
   useSecondaryWindowStore
@@ -302,8 +467,11 @@ const as = useAppCommonStore()
 const secondaryWindowStore = useSecondaryWindowStore()
 const ogws = useOngoingGameWindowStore()
 const ctws = useCdTimerWindowStore()
+const aows = useAugmentOverlayWindowStore()
+const aas = useAugmentAdvisorStore()
 
 const wm = useInstance(WindowManagerRenderer)
+const aa = useInstance(AugmentAdvisorRenderer)
 
 const setAutoShowStages = (values: (string | number)[]) => {
   return wm.secondaryWindow.setAutoShowStages(

@@ -1,0 +1,75 @@
+augmentAdvisor:
+  mode:
+    aramMayhem: ARAM Mayhem
+    arena: Arena
+  reroll:
+    recommended: Reroll Recommended
+    consider: Consider Reroll
+    keep: Good Options
+  card:
+    bestPick: Best Pick
+    trap: Trap Augment
+    lowSample: Low Sample
+    globalStats: Global Avg
+    noData: No stats yet
+    firstPlace: '1st {{rate}}'
+    score: '{{score}} pts'
+    rerollUpgrade: '↻ {{rate}} better'
+    games_one: '{{count}} game'
+    games_other: '{{count}} games'
+  pool:
+    remaining: 'Pool {{remaining}}/{{total}}'
+    goodChance: 'Good Roll {{rate}}'
+    sCount: '{{count}}S'
+  synergyTags:
+    crit: Crit Synergy
+    attack_speed: AS Synergy
+    on_hit: On-Hit Synergy
+    ability_haste: Haste Synergy
+    ap_burst: AP Synergy
+    burn_dot: Burn Synergy
+    shield_heal: Sustain Synergy
+    tank_hp: Tank Synergy
+    mobility: Mobility Synergy
+    summon: Summon Synergy
+    execute: Execute Synergy
+  overlay:
+    previewBadge: Preview (Draggable)
+    exitPreview: Exit Preview
+    rescan: Rescan
+    selected: Picked
+    markPicked: Mark Picked
+    pickedLabel: 'Picked:'
+  settings:
+    title: Augment Advisor Overlay
+    enabled:
+      label: Enable Augment Advisor
+      description: Provides real-time grading, trap warnings, reroll hints, and synergy analysis for ARAM Mayhem and Arena
+    autoOcr:
+      label: Windows Native OCR Auto-Scan
+      description: Captures augment selection cards passively with built-in Windows OCR (requires borderless or windowed mode)
+    autoShow:
+      label: Auto-Show Overlay on Offer Detection
+      description: Automatically shows the transparent overlay when augment cards are detected
+    clickThrough:
+      label: Click-Through in Game
+      description: Lets clicks pass through the overlay during gameplay; disable temporarily or use Preview to drag and reposition
+    alignToCards:
+      label: Align Above Each Augment Card
+      description: Automatically positions each recommendation card directly above its matching in-game augment card (supports 3 and 4 cards); disable to keep a fixed dragged position
+    scanShortcut:
+      label: Manual Scan Shortcut
+      description: Immediately scans the 3 augment cards currently on screen
+    showShortcut:
+      label: Toggle Overlay Shortcut
+      description: Manually show or hide the augment advisor overlay window
+    resetPosition:
+      label: Reset Overlay Position
+      description: Restore the augment advisor overlay to its default screen position
+      button: Reset Position
+    preview:
+      label: Preview & Position Calibration
+      description: Launch a live preview with sample data so you can inspect styling and drag the overlay into place outside a match
+      mayhemButton: Preview Mayhem
+      arenaButton: Preview Arena
+      stopButton: Stop Preview

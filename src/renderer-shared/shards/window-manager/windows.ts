@@ -2,6 +2,7 @@ import type { SecondaryWindowAutoShowStage } from '@shared/shards/window-manager
 
 import { BaseAkariWindowRenderer } from './base-akari-window'
 import {
+  AUGMENT_OVERLAY_WINDOW_MAIN_NAMESPACE,
   CD_TIMER_WINDOW_MAIN_NAMESPACE,
   MAIN_WINDOW_MAIN_NAMESPACE,
   ONGOING_GAME_WINDOW_MAIN_NAMESPACE,
@@ -9,6 +10,7 @@ import {
   type WindowManagerRendererContext
 } from './context'
 import {
+  useAugmentOverlayWindowStore,
   useCdTimerWindowStore,
   useMainWindowStore,
   useOngoingGameWindowStore,
@@ -151,5 +153,49 @@ export class AkariCdTimerWindow extends BaseAkariWindowRenderer<
   // 一份复制后的逻辑, 嗯. 就这样吧
   sendInGame(text: string) {
     return this._context.ipc.call(CD_TIMER_WINDOW_MAIN_NAMESPACE, 'sendInGame', text)
+  }
+}
+
+export class AkariAugmentOverlayWindow extends BaseAkariWindowRenderer<
+  ReturnType<typeof useAugmentOverlayWindowStore>,
+  ReturnType<typeof useAugmentOverlayWindowStore>['settings']
+> {
+  static SHOW_WINDOW_SHORTCUT_TARGET_ID = `${AUGMENT_OVERLAY_WINDOW_MAIN_NAMESPACE}/show`
+
+  constructor(_context: WindowManagerRendererContext) {
+    super(
+      _context,
+      AUGMENT_OVERLAY_WINDOW_MAIN_NAMESPACE,
+      () => useAugmentOverlayWindowStore(),
+      () => useAugmentOverlayWindowStore().settings
+    )
+  }
+
+  setEnabled(value: boolean) {
+    return this._context.setting.set(AUGMENT_OVERLAY_WINDOW_MAIN_NAMESPACE, 'enabled', value)
+  }
+
+  setClickThrough(value: boolean) {
+    return this._context.setting.set(
+      AUGMENT_OVERLAY_WINDOW_MAIN_NAMESPACE,
+      'clickThrough',
+      value
+    )
+  }
+
+  setAlignToCards(value: boolean) {
+    return this._context.setting.set(
+      AUGMENT_OVERLAY_WINDOW_MAIN_NAMESPACE,
+      'alignToCards',
+      value
+    )
+  }
+
+  setShowShortcut(value: string | null) {
+    return this._context.setting.set(
+      AUGMENT_OVERLAY_WINDOW_MAIN_NAMESPACE,
+      'showShortcut',
+      value
+    )
   }
 }

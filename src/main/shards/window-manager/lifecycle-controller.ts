@@ -1,3 +1,4 @@
+import type { AkariAugmentOverlayWindow } from './augment-overlay-window/window'
 import { isSystemBackgroundMaterialSupported } from './background-material-resolver'
 import type { AkariCdTimerWindow } from './cd-timer-window/windows'
 import type { WindowManagerMainContext } from './context'
@@ -10,6 +11,7 @@ interface WindowManagerWindows {
   secondaryWindow: AkariSecondaryWindow
   ongoingGameWindow: AkariOngoingGameWindow
   cdTimerWindow: AkariCdTimerWindow
+  augmentOverlayWindow: AkariAugmentOverlayWindow
 }
 
 export class WindowManagerLifecycleController {
@@ -53,6 +55,7 @@ export class WindowManagerLifecycleController {
     await this._windows.secondaryWindow.onInit()
     await this._windows.ongoingGameWindow.onInit()
     await this._windows.cdTimerWindow.onInit()
+    await this._windows.augmentOverlayWindow.onInit()
   }
 
   finish() {

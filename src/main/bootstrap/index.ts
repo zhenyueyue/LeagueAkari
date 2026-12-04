@@ -6,6 +6,7 @@ import { AkariApiMain } from '@main/shards/akari-api'
 import { AkariNavigationMain } from '@main/shards/akari-navigation'
 import { AkariProtocolMain } from '@main/shards/akari-protocol'
 import { AppCommonMain } from '@main/shards/app-common'
+import { AugmentAdvisorMain } from '@main/shards/augment-advisor'
 import { AutoChampionConfigMain } from '@main/shards/auto-champ-config'
 import { AutoGameflowMain } from '@main/shards/auto-gameflow'
 import { AutoMiscMain } from '@main/shards/auto-misc'
@@ -337,6 +338,7 @@ export function bootstrap() {
     manager.use(FeatureGatingMain)
 
     // functional shards
+    manager.use(AugmentAdvisorMain)
     manager.use(AutoChampionConfigMain)
     manager.use(AutoGameflowMain)
     manager.use(AutoMiscMain)

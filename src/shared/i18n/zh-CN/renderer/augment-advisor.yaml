@@ -1,0 +1,75 @@
+augmentAdvisor:
+  mode:
+    aramMayhem: 海克斯大乱斗
+    arena: 斗魂竞技场
+  reroll:
+    recommended: 建议刷新
+    consider: 可考虑刷新
+    keep: 推荐保留
+  card:
+    bestPick: 最佳推荐
+    trap: 陷阱海克斯
+    lowSample: 样本偏少
+    globalStats: 全局均值
+    noData: 暂无统计数据
+    firstPlace: '吃鸡 {{rate}}'
+    score: '{{score}} 分'
+    rerollUpgrade: '↻ {{rate}} 变强'
+    games_one: '{{count}} 场'
+    games_other: '{{count}} 场'
+  pool:
+    remaining: '牌库 {{remaining}}/{{total}}'
+    goodChance: '刷好牌 {{rate}}'
+    sCount: '{{count}}张S'
+  synergyTags:
+    crit: 暴击协同
+    attack_speed: 攻速协同
+    on_hit: 特效协同
+    ability_haste: 急速协同
+    ap_burst: 法强协同
+    burn_dot: 灼烧协同
+    shield_heal: 护盾回复协同
+    tank_hp: 坦度协同
+    mobility: 机动协同
+    summon: 召唤协同
+    execute: 斩杀协同
+  overlay:
+    previewBadge: 预览模式（可拖拽定位）
+    exitPreview: 退出预览
+    rescan: 重新识别
+    selected: 已选
+    markPicked: 标记已选
+    pickedLabel: '已选海克斯：'
+  settings:
+    title: 海克斯推荐悬浮窗
+    enabled:
+      label: 启用海克斯分析与推荐
+      description: 在海克斯大乱斗（ARAM Mayhem）与斗魂竞技场（Arena）中提供实时评分、梯度、陷阱预警与协同推荐
+    autoOcr:
+      label: 启用 Windows 原生 OCR 自动识别
+      description: 通过非侵入式窗口截屏与系统自带 OCR 识别三选一海克斯卡片（需游戏处于无边框或窗口化模式）
+    autoShow:
+      label: 识别到海克斯时自动弹出悬浮窗
+      description: 检测到选卡界面时自动显示透明悬浮窗，选完后自动隐藏
+    clickThrough:
+      label: 游戏内鼠标穿透
+      description: 开启后悬浮窗不会遮挡游戏内点击；如需拖拽调整位置，可暂时关闭此开关或点击下方预览按钮
+    alignToCards:
+      label: 自动一一对应到海克斯卡片上方
+      description: 开启后每张推荐卡片会自动贴合悬停在游戏里对应海克斯卡片的正上方（支持 3 张与 4 张卡）；关闭则固定在你拖拽的位置
+    scanShortcut:
+      label: 手动识别快捷键
+      description: 按下后立即扫描当前屏幕上的三张海克斯卡片
+    showShortcut:
+      label: 悬浮窗显隐快捷键
+      description: 手动切换海克斯推荐悬浮窗的显示与隐藏
+    resetPosition:
+      label: 重置悬浮窗位置
+      description: 将海克斯推荐悬浮窗恢复到默认屏幕位置
+      button: 重置位置
+    preview:
+      label: 悬浮窗预览与定位调试
+      description: 无需进入游戏即可使用模拟数据预览悬浮窗效果，并直接拖拽调整你习惯的位置
+      mayhemButton: 预览大乱斗
+      arenaButton: 预览竞技场
+      stopButton: 关闭预览

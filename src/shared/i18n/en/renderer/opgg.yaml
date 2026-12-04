@@ -31,6 +31,7 @@ opgg:
     close: Close tab
     closeOthers: Close other tabs
   filters:
+    openSource: 'Open {{source}}'
     refresh: Refresh
     champions: Tier
     champion: Champion
@@ -177,6 +178,8 @@ opgg:
       banRate: B/R
     cancel: Cancel
   view:
+    sessionChampions:
+      title: Session Champions
     loading: Loading data…
     notLoaded: No data loaded yet
     loadFailed: Failed to load
@@ -232,6 +235,16 @@ opgg:
     description: Items are grouped by purchase order. Builds show the full sequence from the first item.
     note: Samples differ by build stage. Compare win rates alongside game counts.
   champion:
+    allC: All
+    allCounters: All
+    applyRunes: Import Current Item Build
+    applyRunesText: Build Applied
+    counterC: Counter
+    showAll: Show All
+    tierText: 'T{{tier}}'
+    writeFileFailedMessage: 'Failed to write file {{reason}}'
+    writeToDisk: '[$t(common:appName)] Written to item build: {{name}}'
+    writtenToDisk: Successfully written to file
     boots: Boots
     adorableRabi: Kawaii Bunny
     avgPlace: Avg. Rank

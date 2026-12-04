@@ -1,15 +1,6 @@
 <template>
   <div class="relative flex flex-col px-2 pt-1 pb-2">
     <OpggTabAndFilters class="mb-1" />
-    <a
-      v-if="effectiveSource === 'arammeta'"
-      class="mb-1 inline-flex cursor-pointer text-[11px] text-black/60 underline dark:text-white/60"
-      href="https://arammeta.com/zh-cn/"
-      target="_blank"
-      rel="noreferrer"
-    >
-      {{ t('opgg.mayhemAugmentOffers.attribution') }}
-    </a>
     <p
       v-if="effectiveSource === 'arammeta' && overview?.metadata.cached"
       class="mb-1 text-[11px] text-black/60 dark:text-white/60"

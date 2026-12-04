@@ -31,6 +31,7 @@ opgg:
     close: 关闭标签页
     closeOthers: 关闭其他标签页
   filters:
+    openSource: '打开 {{source}}'
     refresh: 刷新
     champions: 梯队
     champion: 英雄
@@ -177,6 +178,8 @@ opgg:
       banRate: 禁用率
     cancel: 取消
   view:
+    sessionChampions:
+      title: 本局英雄
     loading: 正在加载数据…
     notLoaded: 暂未加载到数据
     loadFailed: 加载失败
@@ -232,6 +235,16 @@ opgg:
     description: 单件按购买顺序统计；组合展示从第一件开始的完整出装顺序。
     note: 不同出装阶段的样本不同，请结合场次比较胜率。
   champion:
+    allC: 所有
+    allCounters: 所有对位
+    applyRunes: 导入当前装备方案
+    applyRunesText: 方案应用
+    counterC: 劣势
+    showAll: 展示全部
+    tierText: 'T{{tier}} 级别'
+    writeFileFailedMessage: '写入文件失败 {{reason}}'
+    writeToDisk: '[$t(common:appName)] 已写入到装备方案：{{name}}'
+    writtenToDisk: 已写入到文件中
     boots: 鞋子
     adorableRabi: 兔兔好可爱
     avgPlace: 平均排名

@@ -5,16 +5,8 @@
   >
     <div class="mb-1 flex items-center justify-between gap-2">
       <div class="text-[13px] font-bold">{{ t('opgg.mayhemAugmentOffers.title') }}</div>
-      <a
-        v-if="offers.source === 'arammeta'"
-        class="cursor-pointer text-[11px] text-black/60 underline dark:text-white/60"
-        href="https://arammeta.com/zh-cn/"
-        target="_blank"
-        rel="noreferrer"
-      >
-        {{ t('opgg.mayhemAugmentOffers.attribution') }}
-      </a>
-      <span v-else-if="offers.source" class="text-[11px] text-black/60 dark:text-white/60">
+      <!-- Plain text only: a link here was easy to click by accident. -->
+      <span v-if="offers.source" class="text-[11px] text-black/60 dark:text-white/60">
         {{ t(`opgg.filters.sources.${offers.source}`) }}
       </span>
     </div>

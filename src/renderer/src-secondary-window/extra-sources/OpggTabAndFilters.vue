@@ -1,39 +1,18 @@
 <template>
   <div>
-    <!-- buttons + tabs -->
-    <div class="mb-1 flex items-center gap-1">
-      <a :href="sourceHomeUrl" :title="sourceHomeTitle" target="_blank">
-        <NButton secondary class="size-8!">
-          <template #icon>
-            <NIcon><OpenOutline /></NIcon>
-          </template>
-        </NButton>
-      </a>
-
-      <!-- refresh -->
-      <NButton
-        secondary
-        class="size-8!"
-        :title="t('opgg.filters.refresh')"
-        :loading="isLoading"
-        @click="() => refresh()"
-      >
-        <template #icon>
-          <NIcon><RefreshSharp /></NIcon>
-        </template>
-      </NButton>
-
-      <NTabs class="tabs" :value="currentTab" type="segment" size="small" @update:value="setTab">
-        <NTab name="champions" :tab="t('opgg.filters.champions')" />
-        <NTab :title="t('opgg.filters.champion')" name="champion" :disabled="!championId">
-          <div v-if="championId" class="flex items-center gap-2">
-            <ChampionIcon round class="size-5" :champion-id="championId" />
-            <span>{{ resources.champions.name(championId) }}</span>
-          </div>
-          <div v-else>{{ t('opgg.filters.empty') }}</div>
-        </NTab>
-      </NTabs>
-    </div>
+    <!-- Same tab strip as OP.GG / 101: fixed 梯队 tab plus a champion tab with refresh/close. -->
+    <TabBar
+      class="mb-1 pt-0! pb-1!"
+      :items="tabItems"
+      v-model:active-id="activeTabId"
+      v-model:order="tabOrder"
+      :aria-label="t('opgg.tabs.label')"
+    >
+      <template #icon="{ tab }">
+        <Podium v-if="tab.id === 'champions'" class="size-3.5" />
+        <ChampionIcon v-else-if="championId" :champion-id="championId" class="size-3.5! rounded" />
+      </template>
+    </TabBar>
 
     <!-- filters -->
     <div class="flex gap-1">
@@ -97,13 +76,11 @@
         :disabled="isLoading || versions.length === 0"
       />
     </div>
-
   </div>
 </template>
 
 <script setup lang="tsx">
 import {
-  championDataSourceHome,
   useModeOptions,
   usePositionOptions,
   useRegionOptions,
@@ -116,10 +93,13 @@ import {
   type ChampionDataMode,
   getChampionDataCapability
 } from '@shared/data-adapter/champion-data'
-import { OpenOutline, RefreshSharp } from '@vicons/ionicons5'
+import { TabBar, type TabBarItems } from '@renderer-shared/components/tab-bar'
+import Close from '@vicons/ionicons5/es/Close'
+import Podium from '@vicons/ionicons5/es/PodiumOutline'
+import Refresh from '@vicons/ionicons5/es/Refresh'
 import { useTranslation } from 'i18next-vue'
-import { NButton, NIcon, NSelect, NTab, NTabs, SelectRenderLabel } from 'naive-ui'
-import { computed } from 'vue'
+import { NSelect, SelectRenderLabel } from 'naive-ui'
+import { computed, markRaw } from 'vue'
 
 import { useOpgg } from './context'
 
@@ -162,13 +142,54 @@ const capability = computed(() =>
 const supportsFilter = (filter: ChampionDataFilter) =>
   capability.value?.filters.includes(filter) ?? false
 
-const sourceHomeUrl = computed(() => championDataSourceHome(preferredSource.value))
+const refreshAction = () => ({
+  id: 'refresh',
+  icon: markRaw(Refresh),
+  label: t('opgg.filters.refresh'),
+  loading: isLoading.value,
+  onClick: () => {
+    void refresh()
+  }
+})
 
-const sourceHomeTitle = computed(() =>
-  t('opgg.filters.openSource', {
-    source: t(`opgg.filters.sources.${preferredSource.value}`)
-  })
-)
+const tabItems = computed<TabBarItems>(() => ({
+  champions: {
+    name: t('opgg.filters.champions'),
+    fixedPosition: 0,
+    closable: false,
+    actions: [refreshAction()]
+  },
+  ...(championId.value
+    ? {
+        champion: {
+          name: resources.champions.name(championId.value),
+          actions: [
+            refreshAction(),
+            {
+              id: 'close',
+              kind: 'close' as const,
+              icon: markRaw(Close),
+              label: t('opgg.tabs.close'),
+              onClick: () => {
+                setTab('champions')
+                championId.value = null
+              }
+            }
+          ]
+        }
+      }
+    : {})
+}))
+
+const tabOrder = computed({
+  get: () => (championId.value ? ['champions', 'champion'] : ['champions']),
+  set: () => {}
+})
+
+const activeTabId = computed({
+  get: () => (currentTab.value === 'champion' && championId.value ? 'champion' : 'champions'),
+  set: (id: string) => setTab(id === 'champion' ? 'champion' : 'champions')
+})
 
 const renderLabel: SelectRenderLabel = (option) => {
   return <span class="text-xs">{option.label as string}</span>

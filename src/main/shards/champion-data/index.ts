@@ -1,21 +1,32 @@
 import { IAkariShardInitDispose, Shard } from '@shared/akari-shard'
+import { championDataAutomationSettingsSchema } from '@shared/shards/champion-data/automation'
 import {
-  CHAMPION_DATA_SOURCE_IDS,
-  type ChampionDataPreferences,
-  coerceChampionDataSourceId
-} from '@shared/data-adapter/champion-data'
+  championDataSourcePreferencesSchema,
+  isChampionDataSourceAllowed
+} from '@shared/shards/champion-data/source-preferences'
+import type {
+  OpggChampionDataPreferences,
+  Qq101ChampionDataPreferences
+} from '@shared/types/champion-data'
+import {
+  OPGG_CHAMPION_DATA_MODES,
+  OPGG_RANKED_POSITIONS,
+  OPGG_REGIONS,
+  OPGG_TIER_FILTERS
+} from '@shared/types/opgg'
 import { AramKitHttpApiAxiosHelper } from '@shared/http-api-axios-helper/aramkit'
 import { ArammetaHttpApiAxiosHelper } from '@shared/http-api-axios-helper/arammeta'
 import { ArammetaFileCache } from '@shared/http-api-axios-helper/arammeta/cache'
 import { HaidoubangHttpApiAxiosHelper } from '@shared/http-api-axios-helper/haidoubang'
 import { OpggHttpApiAxiosHelper } from '@shared/http-api-axios-helper/opgg'
 import { Qq101HttpApiAxiosHelper } from '@shared/http-api-axios-helper/qq101'
-import type { AxiosInstance } from 'axios'
-import type { AxiosRetry } from 'axios-retry'
+import * as rax from 'retry-axios'
 import { app } from 'electron'
 import path from 'node:path'
+import { makeAutoObservable } from 'mobx'
 import { z } from 'zod'
 
+import { AkariProtocolMain } from '../akari-protocol'
 import { FeatureGatingMain } from '../feature-gating'
 import { GameClientMain } from '../game-client'
 import { AkariIpcMain } from '../ipc'
@@ -23,7 +34,7 @@ import { LeagueClientMain } from '../league-client'
 import { type AkariLogger, LoggerFactoryMain } from '../logger-factory'
 import { MobxUtilsMain } from '../mobx-utils'
 import { NetworkMain } from '../network'
-import type { NetworkAxiosFetchOptions } from '../network/axios-client'
+import { closeResponseStreamBeforeRetry } from '../network/axios-client'
 import { SettingFactoryMain } from '../setting-factory'
 import type { SetterSettingService } from '../setting-factory/setter-setting-service'
 import {
@@ -32,23 +43,29 @@ import {
   CHAMPION_DATA_HAIDOUBANG_FEATURE_GATE,
   CHAMPION_DATA_MAIN_NAMESPACE,
   CHAMPION_DATA_OPGG_FEATURE_GATE,
+  CHAMPION_DATA_OPGG_NAMESPACE,
   CHAMPION_DATA_QQ101_FEATURE_GATE,
-  type ChampionDataMainContext,
-  resolveChampionDataSourceGateAvailability
+  type ChampionDataMainContext
 } from './context'
 import { ChampionDataIpcHandlers } from './ipc-handlers'
 import { MayhemAugmentOfferController } from './mayhem-augment-offer-controller'
+import { ChampionDataProtocolController } from './protocol-controller'
 import { ChampionDataServiceController } from './service-controller'
 import { ChampionDataMainSourceLoader } from './source-loader'
 import { ChampionDataSettings, ChampionDataState } from './state'
 
-const axiosRetry = require('axios-retry').default as AxiosRetry
+const opggPreferencesSchema: z.ZodType<OpggChampionDataPreferences> = z.object({
+  mode: z.enum(OPGG_CHAMPION_DATA_MODES),
+  position: z.enum(['all', ...OPGG_RANKED_POSITIONS]),
+  region: z.enum(OPGG_REGIONS),
+  tier: z.enum(OPGG_TIER_FILTERS)
+})
 
-const preferencesSchema: z.ZodType<ChampionDataPreferences> = z.object({
-  mode: z.enum(['ranked', 'classic', 'aram', 'aram_mayhem', 'arena', 'nexus_blitz', 'urf']),
-  position: z.enum(['all', 'top', 'jungle', 'middle', 'bottom', 'utility', 'none']),
-  region: z.string().min(1),
-  tier: z.union([z.string(), z.number()])
+const qq101PreferencesSchema: z.ZodType<Qq101ChampionDataPreferences> = z.object({
+  mode: z.enum(['ranked', 'classic', 'aram', 'aram_mayhem']),
+  position: z.enum(['all', 'top', 'jungle', 'middle', 'bottom', 'utility']),
+  patch: z.string().min(1).nullable(),
+  tier: z.number().int()
 })
 
 @Shard(ChampionDataMain.id)
@@ -57,21 +74,21 @@ export class ChampionDataMain implements IAkariShardInitDispose {
 
   public readonly settings = new ChampionDataSettings()
   public readonly state = new ChampionDataState()
+  public readonly opgg = makeAutoObservable({ enabled: true })
+  public readonly qq101 = makeAutoObservable({ enabled: true })
+  private readonly _protocolController: ChampionDataProtocolController
 
   private readonly _logger: AkariLogger
   private readonly _settingService: SetterSettingService<ChampionDataSettings>
   private readonly _context: ChampionDataMainContext
-  private readonly _opggHttpClient: AxiosInstance
-  private readonly _qq101HttpClient: AxiosInstance
-  private readonly _aramkitHttpClient: AxiosInstance
-  private readonly _haidoubangHttpClient: AxiosInstance
+  private readonly _ipcHandlers: ChampionDataIpcHandlers
   private readonly _sourceLoader: ChampionDataMainSourceLoader
   private readonly _service: ChampionDataServiceController
-  private readonly _ipcHandlers: ChampionDataIpcHandlers
   private readonly _augmentOffers: MayhemAugmentOfferController
 
   constructor(
     private readonly _network: NetworkMain,
+    private readonly _protocol: AkariProtocolMain,
     private readonly _featureGating: FeatureGatingMain,
     private readonly _ipc: AkariIpcMain,
     private readonly _gameClient: GameClientMain,
@@ -84,9 +101,25 @@ export class ChampionDataMain implements IAkariShardInitDispose {
     this._settingService = settingFactory.register(
       ChampionDataMain.id,
       {
-        preferredSource: {
-          default: this.settings.preferredSource,
-          schema: z.preprocess(coerceChampionDataSourceId, z.enum(CHAMPION_DATA_SOURCE_IDS))
+        automation: {
+          default: this.settings.automation,
+          schema: championDataAutomationSettingsSchema
+        },
+        sourcePreferences: {
+          default: this.settings.sourcePreferences,
+          schema: championDataSourcePreferencesSchema
+        },
+        flashPosition: {
+          default: this.settings.flashPosition,
+          schema: z.enum(['auto', 'd', 'f'])
+        },
+        opggPreferences: {
+          default: this.settings.opggPreferences,
+          schema: opggPreferencesSchema
+        },
+        qq101Preferences: {
+          default: this.settings.qq101Preferences,
+          schema: qq101PreferencesSchema
         },
         arammetaRouteOrder: {
           default: this.settings.arammetaRouteOrder,
@@ -95,59 +128,61 @@ export class ChampionDataMain implements IAkariShardInitDispose {
         mayhemAugmentHintEnabled: {
           default: this.settings.mayhemAugmentHintEnabled,
           schema: z.boolean()
-        },
-        preferences: { default: this.settings.preferences, schema: preferencesSchema }
+        }
       },
       this.settings
     )
-    this._opggHttpClient = this._createHttpClient()
-    this._qq101HttpClient = this._createHttpClient({
-      Accept: 'application/json, text/plain, */*',
-      Referer: 'https://101.qq.com/',
-      'User-Agent': 'LeagueAkari'
-    })
-    this._aramkitHttpClient = this._createHttpClient(
-      {
-        Accept: 'application/json, text/plain, */*',
-        Referer: 'https://aramkit.cn/',
-        'User-Agent': 'LeagueAkari'
-      },
-      12_000
+
+    const opggApi = new OpggHttpApiAxiosHelper(this._createHttpClient())
+    const qq101Api = new Qq101HttpApiAxiosHelper(
+      this._createHttpClient({
+        headers: {
+          Accept: 'application/json, text/plain, */*',
+          Referer: 'https://101.qq.com/',
+          'User-Agent': 'LeagueAkari'
+        }
+      })
     )
-    const opggApi = new OpggHttpApiAxiosHelper(this._opggHttpClient)
-    const qq101Api = new Qq101HttpApiAxiosHelper(this._qq101HttpClient)
-    const aramkitApi = new AramKitHttpApiAxiosHelper(this._aramkitHttpClient)
+    const aramkitApi = new AramKitHttpApiAxiosHelper(
+      this._createHttpClient({
+        timeout: 12_000,
+        headers: {
+          Accept: 'application/json, text/plain, */*',
+          Referer: 'https://aramkit.cn/',
+          'User-Agent': 'LeagueAkari'
+        }
+      })
+    )
     const arammetaHeaders = {
       Accept: 'application/json, text/plain, */*',
       Referer: 'https://arammeta.com/zh-cn/',
       'User-Agent': 'LeagueAkari'
     }
     const arammetaFetch = { referrerPolicy: 'no-referrer' as const }
-    const arammetaDirectClient = this._createDirectHttpClient(
-      arammetaHeaders,
-      20_000,
+    const arammetaDirectClient = this._network.createDirectAxiosClient(
+      { timeout: 20_000, headers: arammetaHeaders },
       arammetaFetch
     )
-    const arammetaProxyClient = this._createHttpClient(
-      arammetaHeaders,
-      20_000,
-      false,
+    const arammetaProxyClient = this._network.createAxiosClient(
+      { timeout: 20_000, headers: arammetaHeaders },
       arammetaFetch
     )
-    this._haidoubangHttpClient = this._createHttpClient(
-      {
-        Accept: 'application/json, text/plain, */*',
-        Referer: 'https://haidoubang.com/',
-        'User-Agent': 'LeagueAkari'
-      },
-      12_000
+    const haidoubangApi = new HaidoubangHttpApiAxiosHelper(
+      this._createHttpClient({
+        timeout: 12_000,
+        headers: {
+          Accept: 'application/json, text/plain, */*',
+          Referer: 'https://haidoubang.com/',
+          'User-Agent': 'LeagueAkari'
+        }
+      })
     )
     const arammetaApi = new ArammetaHttpApiAxiosHelper(
       { direct: arammetaDirectClient, proxy: arammetaProxyClient },
       new ArammetaFileCache(path.join(app.getPath('userData'), 'champion-data', 'arammeta')),
       () => this.settings.arammetaRouteOrder
     )
-    const haidoubangApi = new HaidoubangHttpApiAxiosHelper(this._haidoubangHttpClient)
+
     this._sourceLoader = new ChampionDataMainSourceLoader(
       this._logger,
       opggApi,
@@ -156,15 +191,22 @@ export class ChampionDataMain implements IAkariShardInitDispose {
       arammetaApi,
       haidoubangApi
     )
+
     this._context = {
       namespace: ChampionDataMain.id,
+      featureGating: this._featureGating,
       logger: this._logger,
-      mobxUtils: this._mobxUtils,
+      settingService: this._settingService,
       settings: this.settings,
-      state: this.state,
-      settingService: this._settingService
+      state: this.state
     }
+
     this._service = new ChampionDataServiceController(this._context, this._sourceLoader)
+    this._protocolController = new ChampionDataProtocolController(
+      this._context,
+      this._protocol,
+      this._network
+    )
     this._ipcHandlers = new ChampionDataIpcHandlers(this._context, this._ipc, this._service)
     this._augmentOffers = new MayhemAugmentOfferController(
       this._logger,
@@ -178,125 +220,72 @@ export class ChampionDataMain implements IAkariShardInitDispose {
 
   async onInit() {
     await this._settingService.applyToState()
+
     this._mobxUtils.propSync(ChampionDataMain.id, 'settings', this.settings, [
-      'preferredSource',
+      'automation',
+      'sourcePreferences',
+      'flashPosition',
+      'opggPreferences',
+      'qq101Preferences',
       'arammetaRouteOrder',
-      'mayhemAugmentHintEnabled',
-      'preferences'
+      'mayhemAugmentHintEnabled'
     ])
+    this._mobxUtils.propSync(CHAMPION_DATA_OPGG_NAMESPACE, 'state', this.opgg, ['enabled'])
+    this._mobxUtils.propSync(ChampionDataMain.id + '/qq101', 'state', this.qq101, ['enabled'])
     this._mobxUtils.propSync(ChampionDataMain.id, 'state', this.state, [
       'availability',
       'lastEffectiveSource',
       'lastFallbackReason',
       'mayhemAugmentOffers'
     ])
-    this._watchAvailability()
+
+    this._watchFeatureGates()
+
     this._ipcHandlers.register()
+    this._protocolController.register()
     this._augmentOffers.start()
   }
 
   async onDispose() {
     this._augmentOffers.stop()
     this._ipcHandlers.dispose()
+    this._protocolController.unregister()
   }
 
-  loadOverview(query: Parameters<ChampionDataServiceController['loadOverview']>[0]) {
-    return this._service.loadOverview(query)
-  }
-
-  loadPatches(query: Parameters<ChampionDataServiceController['loadPatches']>[0]) {
-    return this._service.loadPatches(query)
-  }
-
-  loadDetails(
-    query: Parameters<ChampionDataServiceController['loadDetails']>[0],
-    championId: number
-  ) {
-    return this._service.loadDetails(query, championId)
-  }
-
-  private _createHttpClient(
-    headers?: Record<string, string>,
-    timeout = 8_000,
-    retry = true,
-    fetchOptions?: NetworkAxiosFetchOptions
-  ) {
-    const client = this._network.createAxiosClient({ timeout, headers }, fetchOptions)
-    if (retry) this._addRetry(client)
-    return client
-  }
-
-  private _createDirectHttpClient(
-    headers?: Record<string, string>,
-    timeout = 8_000,
-    fetchOptions?: NetworkAxiosFetchOptions
-  ) {
-    return this._network.createDirectAxiosClient({ timeout, headers }, fetchOptions)
-  }
-
-  private _addRetry(client: AxiosInstance) {
-    axiosRetry(client, {
-      retries: 1,
-      shouldResetTimeout: true,
-      retryDelay: axiosRetry.exponentialDelay,
-      retryCondition: axiosRetry.isNetworkOrIdempotentRequestError
+  private _createHttpClient(defaults: Parameters<NetworkMain['createAxiosClient']>[0] = {}) {
+    const http = this._network.createAxiosClient({
+      timeout: 8_000,
+      ...defaults,
+      raxConfig: { retry: 1, onRetryAttempt: closeResponseStreamBeforeRetry }
     })
+    rax.attach(http)
+    return http
   }
 
-  private _watchAvailability() {
-    this._mobxUtils.reaction(
-      () => {
-        const opggConfigured = this._featureGating.hasConfiguredGate(
-          CHAMPION_DATA_OPGG_FEATURE_GATE
-        )
-        const qq101Configured = this._featureGating.hasConfiguredGate(
-          CHAMPION_DATA_QQ101_FEATURE_GATE
-        )
-        const aramkitConfigured = this._featureGating.hasConfiguredGate(
-          CHAMPION_DATA_ARAMKIT_FEATURE_GATE
-        )
-        const arammetaConfigured = this._featureGating.hasConfiguredGate(
-          CHAMPION_DATA_ARAMMETA_FEATURE_GATE
-        )
-        const haidoubangConfigured = this._featureGating.hasConfiguredGate(
-          CHAMPION_DATA_HAIDOUBANG_FEATURE_GATE
-        )
-        const sourceGates = resolveChampionDataSourceGateAvailability({
-          opggConfigured,
-          qq101Configured,
-          aramkitConfigured,
-          arammetaConfigured,
-          haidoubangConfigured,
-          opggEnabled: this._featureGating.isEnabled(CHAMPION_DATA_OPGG_FEATURE_GATE, false),
-          qq101Enabled: this._featureGating.isEnabled(CHAMPION_DATA_QQ101_FEATURE_GATE, false),
-          aramkitEnabled: this._featureGating.isEnabled(CHAMPION_DATA_ARAMKIT_FEATURE_GATE, false),
-          arammetaEnabled: this._featureGating.isEnabled(
-            CHAMPION_DATA_ARAMMETA_FEATURE_GATE,
-            false
-          ),
-          haidoubangEnabled: this._featureGating.isEnabled(
-            CHAMPION_DATA_HAIDOUBANG_FEATURE_GATE,
-            false
-          )
-        })
-        return {
-          preferredSource: this.settings.preferredSource,
-          ...sourceGates
-        }
-      },
-      ({ preferredSource, opgg, qq101, aramkit, arammeta, haidoubang }) => {
-        this.state.setAvailability({
-          preferredSource,
-          sources: {
-            opgg: { enabled: opgg },
-            qq101: { enabled: qq101 },
-            aramkit: { enabled: aramkit },
-            arammeta: { enabled: arammeta },
-            haidoubang: { enabled: haidoubang }
-          }
-        })
-      },
-      { fireImmediately: true }
-    )
+  private _watchFeatureGates() {
+    const bind = (gate: string, source: 'opgg' | 'qq101' | 'aramkit' | 'arammeta' | 'haidoubang') => {
+      this._mobxUtils.reaction(
+        () => this._featureGating.getEvaluation(gate, true),
+        (evaluation) => {
+          const enabled = isChampionDataSourceAllowed(evaluation)
+          if (source === 'opgg') this.opgg.enabled = enabled
+          if (source === 'qq101') this.qq101.enabled = enabled
+          this.state.setAvailability({
+            preferredSource: this.settings.preferredSource,
+            sources: {
+              ...this.state.availability.sources,
+              [source]: { enabled }
+            }
+          })
+        },
+        { fireImmediately: true }
+      )
+    }
+
+    bind(CHAMPION_DATA_OPGG_FEATURE_GATE, 'opgg')
+    bind(CHAMPION_DATA_QQ101_FEATURE_GATE, 'qq101')
+    bind(CHAMPION_DATA_ARAMKIT_FEATURE_GATE, 'aramkit')
+    bind(CHAMPION_DATA_ARAMMETA_FEATURE_GATE, 'arammeta')
+    bind(CHAMPION_DATA_HAIDOUBANG_FEATURE_GATE, 'haidoubang')
   }
 }

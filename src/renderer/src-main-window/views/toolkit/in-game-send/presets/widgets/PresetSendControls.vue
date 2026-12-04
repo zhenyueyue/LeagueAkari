@@ -66,7 +66,7 @@
 </template>
 
 <script setup lang="ts">
-import SettingsRow from '@renderer-shared/components/SettingsRow.vue'
+import SettingsRow from '@renderer-shared/components/settings-navigation/SettingsRow.vue'
 import { DocumentText24Regular as DryRunIcon, Send24Filled as SendIcon } from '@vicons/fluent'
 import { useTranslation } from 'i18next-vue'
 import { NButton, NDivider, NIcon, NPopover, useMessage } from 'naive-ui'
@@ -125,7 +125,12 @@ async function handleSend(target: PresetTarget) {
   const sent = await send(target.id)
 
   if (sent) {
-    message.success(t('sendSucceeded', { preset: props.presetLabel, target: target.label }))
+    message.success(() =>
+      t('sendSucceeded', {
+        preset: props.presetLabel,
+        target: t(`toolkit.inGameSend.presets.targets.${target.id}.label`, { keyPrefix: '' })
+      })
+    )
   }
 }
 </script>

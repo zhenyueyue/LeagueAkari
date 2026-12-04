@@ -1,9 +1,16 @@
-import {
-  CHAMPION_DATA_CAPABILITIES,
-  type ChampionDataPreferences,
-  type ChampionDataQuery,
-  type ChampionDataSourceId
+import type { ChampionDataAutomationSettings } from '@shared/shards/champion-data/automation'
+import type {
+  ChampionDataQuery,
+  ChampionDataSourceId
 } from '@shared/data-adapter/champion-data'
+import type { ArammetaRouteOrder } from '@shared/http-api-axios-helper/arammeta'
+import type {
+  ChampionDataSourcePreferences,
+  FlashPosition,
+  OpggChampionDataPreferences,
+  Qq101ChampionDataPreferences
+} from '@shared/types/champion-data'
+import { CHAMPION_DATA_CAPABILITIES } from '@shared/data-adapter/champion-data'
 
 import type { AkariIpcMain } from '../ipc'
 import type { ChampionDataMainContext, ChampionDataService } from './context'
@@ -19,7 +26,31 @@ export class ChampionDataIpcHandlers {
   ) {}
 
   register() {
-    const { namespace, settingService, settings, state } = this._context
+    const { namespace, settingService, state } = this._context
+
+    this._ipc.onCall(
+      namespace,
+      'setAutomation',
+      (_, value: ChampionDataAutomationSettings) => settingService.set('automation', value)
+    )
+    this._ipc.onCall(
+      namespace,
+      'setSourcePreferences',
+      (_, value: ChampionDataSourcePreferences) => settingService.set('sourcePreferences', value)
+    )
+    this._ipc.onCall(
+      namespace,
+      'setOpggPreferences',
+      (_, value: OpggChampionDataPreferences) => settingService.set('opggPreferences', value)
+    )
+    this._ipc.onCall(namespace, 'setFlashPosition', (_, value: FlashPosition) =>
+      settingService.set('flashPosition', value)
+    )
+    this._ipc.onCall(
+      namespace,
+      'setQq101Preferences',
+      (_, value: Qq101ChampionDataPreferences) => settingService.set('qq101Preferences', value)
+    )
 
     this._ipc.onCall(namespace, 'getAvailability', () => state.availability)
     this._ipc.onCall(namespace, 'getCapabilities', () => CHAMPION_DATA_CAPABILITIES)
@@ -51,25 +82,19 @@ export class ChampionDataIpcHandlers {
       this._requests.cancel(event.sender.id, requestId)
     )
     this._ipc.onCall(namespace, 'setPreferredSource', async (_, source: ChampionDataSourceId) => {
-      await settingService.set('preferredSource', source)
+      const preferences = this._context.settings.sourcePreferences
+      await settingService.set('sourcePreferences', { ...preferences, defaultSource: source })
     })
     this._ipc.onCall(
       namespace,
       'setArammetaRouteOrder',
-      async (_, order: 'direct-first' | 'proxy-first') => {
+      async (_, order: ArammetaRouteOrder) => {
         await settingService.set('arammetaRouteOrder', order)
       }
     )
     this._ipc.onCall(namespace, 'setMayhemAugmentHintEnabled', async (_, enabled: boolean) => {
       await settingService.set('mayhemAugmentHintEnabled', enabled)
     })
-    this._ipc.onCall(
-      namespace,
-      'setPreferences',
-      async (_, preferences: Partial<ChampionDataPreferences>) => {
-        await settingService.set('preferences', { ...settings.preferences, ...preferences })
-      }
-    )
   }
 
   dispose() {

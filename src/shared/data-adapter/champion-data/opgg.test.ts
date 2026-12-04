@@ -1,4 +1,4 @@
-import type { OpggChampionBuildResponse, OpggChampionsResponse } from '@shared/types/opgg'
+import type { OpggChampionBuildResponse, OpggChampionsResponse } from '@shared/types/opgg-legacy'
 import { describe, expect, it } from 'vitest'
 
 import { adaptOpggChampionDetails, adaptOpggChampionOverview } from './opgg'

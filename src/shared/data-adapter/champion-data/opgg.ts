@@ -10,7 +10,7 @@ import type {
   OpggChampionPosition,
   OpggChampionPositionName,
   OpggChampionsResponse
-} from '@shared/types/opgg'
+} from '@shared/types/opgg-legacy'
 
 import { supportsChampionDataFeature } from './capabilities'
 import type {

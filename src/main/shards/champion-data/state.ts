@@ -1,40 +1,57 @@
+import { createChampionDataAutomationSettings } from '@shared/shards/champion-data/automation'
+import { createChampionDataSourcePreferences } from '@shared/shards/champion-data/source-preferences'
 import type {
   ChampionDataFallbackReason,
-  ChampionDataPreferences,
   ChampionDataSourceAvailability,
   ChampionDataSourceId,
   MayhemAugmentOffers
 } from '@shared/data-adapter/champion-data'
 import type { ArammetaRouteOrder } from '@shared/http-api-axios-helper/arammeta'
+import type {
+  FlashPosition,
+  OpggChampionDataPreferences,
+  Qq101ChampionDataPreferences
+} from '@shared/types/champion-data'
 import { makeAutoObservable, observableRef } from 'mobx'
 
 export class ChampionDataSettings {
-  preferredSource: ChampionDataSourceId = 'opgg'
-  arammetaRouteOrder: ArammetaRouteOrder = 'direct-first'
-  mayhemAugmentHintEnabled: boolean = true
-  preferences: ChampionDataPreferences = {
+  automation = createChampionDataAutomationSettings()
+  sourcePreferences = createChampionDataSourcePreferences()
+  flashPosition: FlashPosition = 'auto'
+  opggPreferences: OpggChampionDataPreferences = {
     mode: 'ranked',
-    position: 'top',
+    position: 'all',
     region: 'global',
     tier: 'all'
   }
-
-  setPreferredSource(source: ChampionDataSourceId) {
-    this.preferredSource = source
+  qq101Preferences: Qq101ChampionDataPreferences = {
+    mode: 'ranked',
+    position: 'all',
+    patch: null,
+    tier: 255
   }
+  arammetaRouteOrder: ArammetaRouteOrder = 'direct-first'
+  mayhemAugmentHintEnabled = true
 
-  setMayhemAugmentHintEnabled(enabled: boolean) {
-    this.mayhemAugmentHintEnabled = enabled
-  }
-
-  setPreferences(preferences: ChampionDataPreferences) {
-    this.preferences = preferences
+  get preferredSource(): ChampionDataSourceId {
+    return this.sourcePreferences.defaultSource ?? 'opgg'
   }
 
   constructor() {
     makeAutoObservable(this, {
-      preferences: observableRef
+      automation: observableRef,
+      sourcePreferences: observableRef,
+      opggPreferences: observableRef,
+      qq101Preferences: observableRef
     })
+  }
+
+  setOpggPreferences(preferences: OpggChampionDataPreferences) {
+    this.opggPreferences = preferences
+  }
+
+  setQq101Preferences(preferences: Qq101ChampionDataPreferences) {
+    this.qq101Preferences = preferences
   }
 }
 
@@ -43,7 +60,7 @@ export class ChampionDataState {
     preferredSource: 'opgg',
     sources: {
       opgg: { enabled: true },
-      qq101: { enabled: false },
+      qq101: { enabled: true },
       aramkit: { enabled: true },
       arammeta: { enabled: true },
       haidoubang: { enabled: true }

@@ -1,10 +1,22 @@
-import axios, { type AxiosInstance, type AxiosResponse, type CreateAxiosDefaults } from 'axios'
+import axios, {
+  type AxiosError,
+  type AxiosInstance,
+  type AxiosResponse,
+  type CreateAxiosDefaults
+} from 'axios'
 import { Readable } from 'node:stream'
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web'
 
 import type { NetworkSession } from './context'
 
 type AxiosFetch = NonNullable<NonNullable<CreateAxiosDefaults['env']>['fetch']>
+
+export async function closeResponseStreamBeforeRetry(error: AxiosError) {
+  const body = error.response?.data
+  if (body instanceof Readable) {
+    body.destroy()
+  }
+}
 
 function normalizeResponse(response: AxiosResponse) {
   // Chromium already decodes compressed responses. Forwarding the wire encoding/length
@@ -60,11 +72,17 @@ export function createNetworkAxiosClient(
       init?.headers ?? (input instanceof Request ? input.headers : undefined)
     )
     if (fetchOptions.referrerPolicy) stripCrossOriginReferrer(url, headers)
-    return electronSession.fetch(url, {
+    const nextInit = {
       ...init,
       headers,
       ...(fetchOptions.referrerPolicy ? { referrerPolicy: fetchOptions.referrerPolicy } : {})
-    })
+    }
+    // Axios' fetch adapter passes a Request so the abort signal stays on it.
+    // Forward that Request instead of only its URL, otherwise streaming cancels lose the signal.
+    if (input instanceof Request) {
+      return electronSession.fetch(input, nextInit)
+    }
+    return electronSession.fetch(url, nextInit)
   }
 
   const client = axios.create({

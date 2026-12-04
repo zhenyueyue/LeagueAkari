@@ -1,7 +1,6 @@
 import {
   type ChampionDataDetails,
   type ChampionDataOverview,
-  type ChampionDataPosition,
   type ChampionDataQuery,
   type ChampionDataSourceId,
   type Qq101MayhemInput,
@@ -12,8 +11,6 @@ import {
   adaptArammetaOverview,
   adaptHaidoubangDetails,
   adaptHaidoubangOverview,
-  adaptOpggChampionDetails,
-  adaptOpggChampionOverview,
   adaptOpggMayhemDetails,
   adaptOpggMayhemOverview,
   adaptQq101ClassicOverview,
@@ -21,6 +18,23 @@ import {
   adaptQq101MayhemOverview,
   adaptQq101RankedDetails,
   adaptQq101RankedOverview,
+  parseQq101Build,
+  parseQq101ClassicTierList,
+  parseQq101Durations,
+  parseQq101Matchups,
+  parseQq101MayhemAugments,
+  parseQq101MayhemChampionBuild,
+  parseQq101MayhemChampions,
+  parseQq101MayhemPairSynergies,
+  parseQq101Patches,
+  parseQq101Positions,
+  parseQq101Runes,
+  parseQq101SkillOrder,
+  parseQq101SummonerSpells,
+  parseQq101Synergies,
+  parseQq101TierList,
+  parseQq101TierStats,
+  parseQq101Trend,
   toQq101ClassicPosition,
   toQq101Position,
   toQq101Tier
@@ -33,21 +47,23 @@ import type { ArammetaHttpApiAxiosHelper } from '@shared/http-api-axios-helper/a
 import type { HaidoubangHttpApiAxiosHelper } from '@shared/http-api-axios-helper/haidoubang'
 import type { OpggHttpApiAxiosHelper } from '@shared/http-api-axios-helper/opgg'
 import type { Qq101HttpApiAxiosHelper, Qq101RiftQuery } from '@shared/http-api-axios-helper/qq101'
-import type { PositionType, RegionType, TierType } from '@shared/types/opgg'
+import type { OpggChampionApiMode, OpggRegion } from '@shared/types/opgg'
 import { formatError } from '@shared/utils/errors'
 import dayjs from 'dayjs'
-
 import type { AkariLogger } from '../logger-factory'
 import type { ChampionDataLoadOptions, ChampionDataSourceLoader } from './context'
 
-const UNIFIED_TO_OPGG_POSITION: Readonly<Record<ChampionDataPosition, PositionType>> = {
-  all: 'all',
-  top: 'top',
-  jungle: 'jungle',
-  middle: 'mid',
-  bottom: 'adc',
-  utility: 'support',
-  none: 'none'
+const OPGG_VERSION_MODES = new Set<string>([
+  'ranked',
+  'flex',
+  'aram',
+  'arena',
+  'nexus_blitz',
+  'urf'
+])
+
+function toOpggChampionApiMode(mode: string): OpggChampionApiMode | null {
+  return OPGG_VERSION_MODES.has(mode) ? (mode as OpggChampionApiMode) : null
 }
 
 export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
@@ -60,16 +76,15 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
     private readonly _haidoubangApi: HaidoubangHttpApiAxiosHelper
   ) {}
 
-  private async _resolveOpggVersion(query: ChampionDataQuery, options: ChampionDataLoadOptions) {
-    if (query.patch) return query.patch
-    const response = await this._opggApi.getVersions(
-      (query.region ?? 'global') as RegionType,
-      query.mode,
-      options
-    )
-    const version = response.data.data[0]
-    if (!version) throw new Error(`OP.GG has no version for ${query.mode}`)
-    return version
+  private async _qq101Patches(options: ChampionDataLoadOptions) {
+    const response = await this._qq101Api.getPatches(options)
+    return parseQq101Patches(response.data)
+  }
+
+  private async _latestQq101Patch(options: ChampionDataLoadOptions) {
+    const patches = await this._qq101Patches(options)
+    if (!patches[0]) throw new Error('QQ101 patch list is empty')
+    return patches[0].name
   }
 
   private async _resolveQq101RiftQuery(
@@ -77,7 +92,7 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
     options: ChampionDataLoadOptions
   ): Promise<Qq101RiftQuery> {
     return {
-      patch: query.patch ?? (await this._qq101Api.getLatestPatch(options)),
+      patch: query.patch ?? (await this._latestQq101Patch(options)),
       tier: toQq101Tier(query.tier),
       position: toQq101Position(query.position)
     }
@@ -90,17 +105,18 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
   ) {
     switch (source) {
       case 'opgg': {
-        if (query.mode === 'aram_mayhem') return []
-        const response = await this._opggApi.getVersions(
-          (query.region ?? 'global') as RegionType,
-          query.mode,
+        const mode = toOpggChampionApiMode(query.mode)
+        if (!mode) return []
+        const response = await this._opggApi.getChampionVersions(
+          (query.region ?? 'global') as OpggRegion,
+          mode,
           options
         )
         return response.data.data
       }
       case 'qq101': {
         if (query.mode === 'classic') return []
-        const patches = await this._qq101Api.getPatches(options)
+        const patches = await this._qq101Patches(options)
         return patches.map((patch) => patch.name)
       }
       case 'aramkit':
@@ -238,17 +254,7 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
       return adaptOpggMayhemOverview(response.data, { dataDate: null })
     }
 
-    const region = (query.region ?? 'global') as RegionType
-    const version = await this._resolveOpggVersion(query, options)
-    const response = await this._opggApi.getChampions(region, query.mode, {
-      tier: query.tier as TierType | undefined,
-      version,
-      signal: options.signal
-    })
-    return adaptOpggChampionOverview(response.data, {
-      mode: query.mode,
-      position: query.position
-    })
+    throw new Error('OP.GG non-mayhem overview is served by the secondary-window protocol')
   }
 
   private async _loadOpggDetails(
@@ -265,18 +271,7 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
       return tierItem ? adaptOpggMayhemDetails(tierItem, augments.data, { dataDate: null }) : null
     }
 
-    const region = (query.region ?? 'global') as RegionType
-    const version = await this._resolveOpggVersion(query, options)
-    const position = UNIFIED_TO_OPGG_POSITION[query.position ?? 'none']
-    const response = await this._opggApi.getChampion(region, query.mode, championId, position, {
-      tier: query.tier as TierType | undefined,
-      version,
-      signal: options.signal
-    })
-    return adaptOpggChampionDetails(response.data, {
-      mode: query.mode,
-      position: query.position
-    })
+    throw new Error('OP.GG non-mayhem details are served by the secondary-window protocol')
   }
 
   private async _loadQq101Overview(
@@ -285,20 +280,23 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
   ): Promise<ChampionDataOverview> {
     if (query.mode === 'classic') {
       const position = toQq101ClassicPosition(query.position)
-      const result = await this._qq101Api.getClassicTierList(position, options)
-      return adaptQq101ClassicOverview(result)
+      const response = await this._qq101Api.getClassicTierList(position, options)
+      return adaptQq101ClassicOverview(parseQq101ClassicTierList(response.data, position))
     }
 
     if (query.mode === 'ranked') {
       const riftQuery = await this._resolveQq101RiftQuery(query, options)
-      let result = await this._qq101Api.getTierList(riftQuery, options)
+      let response = await this._qq101Api.getTierList(riftQuery, options)
+      let result = parseQq101TierList(response.data, riftQuery.patch)
       if (result.champions.length === 0 && !query.patch) {
-        const patches = await this._qq101Api.getPatches(options)
-        if (patches[1])
-          result = await this._qq101Api.getTierList(
+        const patches = await this._qq101Patches(options)
+        if (patches[1]) {
+          response = await this._qq101Api.getTierList(
             { ...riftQuery, patch: patches[1].name },
             options
           )
+          result = parseQq101TierList(response.data, patches[1].name)
+        }
       }
       return adaptQq101RankedOverview(result)
     }
@@ -306,17 +304,29 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
     const date = dayjs().subtract(1, 'day').format('YYYYMMDD')
     const [champions, augments, synergies] = await Promise.allSettled([
       this._qq101Api.getMayhemChampions(date, options),
-      this._qq101Api.getMayhemAugments(date, options),
-      this._qq101Api.getMayhemPairSynergies(255, options)
+      this._qq101Api.getMayhemAugments(options),
+      this._qq101Api.getMayhemPairSynergies(
+        { championId: 255, firstRole: 'all', secondRole: 'all' },
+        options
+      )
     ])
     if (champions.status === 'rejected') throw champions.reason
     this._logPartialFailure('QQ101 Mayhem augments', augments)
     this._logPartialFailure('QQ101 Mayhem synergies', synergies)
+    const parsedChampions = parseQq101MayhemChampions(champions.value.data, date)
+    const parsedAugments =
+      augments.status === 'fulfilled'
+        ? parseQq101MayhemAugments(augments.value.data, date)
+        : null
+    const parsedSynergies =
+      synergies.status === 'fulfilled'
+        ? parseQq101MayhemPairSynergies(synergies.value.data)
+        : null
     const input: Qq101MayhemInput = {
-      date: champions.value.date,
-      champions: champions.value.champions,
-      ...(augments.status === 'fulfilled' ? { augments: augments.value.augments } : {}),
-      ...(synergies.status === 'fulfilled' ? { synergies: synergies.value.synergies } : {})
+      date: parsedChampions.date,
+      champions: parsedChampions.champions,
+      ...(parsedAugments ? { augments: parsedAugments.augments } : {}),
+      ...(parsedSynergies ? { synergies: parsedSynergies.synergies } : {})
     }
     return adaptQq101MayhemOverview(input)
   }
@@ -332,25 +342,33 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
       const date = dayjs().subtract(1, 'day').format('YYYYMMDD')
       const [champions, augments, build] = await Promise.allSettled([
         this._qq101Api.getMayhemChampions(date, options),
-        this._qq101Api.getMayhemAugments(date, options),
-        this._qq101Api.getMayhemChampionBuild(championId, options)
+        this._qq101Api.getMayhemAugments(options),
+        this._qq101Api.getMayhemDetails(championId, options)
       ])
       if (champions.status === 'rejected') throw champions.reason
       this._logPartialFailure('QQ101 Mayhem augments', augments)
       this._logPartialFailure('QQ101 Mayhem champion build', build)
+      const parsedChampions = parseQq101MayhemChampions(champions.value.data, date)
+      const parsedAugments =
+        augments.status === 'fulfilled'
+          ? parseQq101MayhemAugments(augments.value.data, date)
+          : null
+      const parsedBuild =
+        build.status === 'fulfilled' ? parseQq101MayhemChampionBuild(build.value.data) : null
       return adaptQq101MayhemDetails(
         {
-          date: champions.value.date,
-          champions: champions.value.champions,
-          ...(augments.status === 'fulfilled' ? { augments: augments.value.augments } : {})
+          date: parsedChampions.date,
+          champions: parsedChampions.champions,
+          ...(parsedAugments ? { augments: parsedAugments.augments } : {})
         },
         championId,
-        build.status === 'fulfilled' ? build.value : null
+        parsedBuild
       )
     }
 
     const riftQuery = await this._resolveQq101RiftQuery(query, options)
-    const overview = await this._qq101Api.getTierList(riftQuery, options)
+    const overviewResponse = await this._qq101Api.getTierList(riftQuery, options)
+    const overview = parseQq101TierList(overviewResponse.data, riftQuery.patch)
     const champion = overview.champions.find((item) => item.championId === championId)
     if (!champion) return null
 
@@ -379,18 +397,30 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
       'durations'
     ]
     results.forEach((result, index) => this._logPartialFailure(`QQ101 ${labels[index]}`, result))
-    const value = <T>(index: number) =>
-      results[index].status === 'fulfilled' ? (results[index].value as T) : undefined
-    const matchups = value<Awaited<ReturnType<Qq101HttpApiAxiosHelper['getMatchups']>>>(0)
-    const synergies = value<Awaited<ReturnType<Qq101HttpApiAxiosHelper['getSynergies']>>>(1)
-    const spells = value<Awaited<ReturnType<Qq101HttpApiAxiosHelper['getSummonerSpells']>>>(2)
-    const skills = value<Awaited<ReturnType<Qq101HttpApiAxiosHelper['getSkillOrder']>>>(3)
-    const build = value<Awaited<ReturnType<Qq101HttpApiAxiosHelper['getBuild']>>>(4)
-    const runes = value<Awaited<ReturnType<Qq101HttpApiAxiosHelper['getRunes']>>>(5)
-    const positions = value<Awaited<ReturnType<Qq101HttpApiAxiosHelper['getPositions']>>>(6)
-    const trend = value<Awaited<ReturnType<Qq101HttpApiAxiosHelper['getTrend']>>>(7)
-    const tiers = value<Awaited<ReturnType<Qq101HttpApiAxiosHelper['getTierStats']>>>(8)
-    const durations = value<Awaited<ReturnType<Qq101HttpApiAxiosHelper['getDurations']>>>(9)
+    const body = (index: number) =>
+      results[index].status === 'fulfilled'
+        ? (results[index] as PromiseFulfilledResult<{ data: unknown }>).value.data
+        : undefined
+    const matchupsBody = body(0)
+    const synergiesBody = body(1)
+    const spellsBody = body(2)
+    const skillsBody = body(3)
+    const buildBody = body(4)
+    const runesBody = body(5)
+    const positionsBody = body(6)
+    const trendBody = body(7)
+    const tiersBody = body(8)
+    const durationsBody = body(9)
+    const matchups = matchupsBody === undefined ? undefined : parseQq101Matchups(matchupsBody, championId)
+    const synergies = synergiesBody === undefined ? undefined : parseQq101Synergies(synergiesBody, championId)
+    const spells = spellsBody === undefined ? undefined : parseQq101SummonerSpells(spellsBody, championId)
+    const skills = skillsBody === undefined ? undefined : parseQq101SkillOrder(skillsBody, championId)
+    const build = buildBody === undefined ? undefined : parseQq101Build(buildBody, championId)
+    const runes = runesBody === undefined ? undefined : parseQq101Runes(runesBody, championId)
+    const positions = positionsBody === undefined ? undefined : parseQq101Positions(positionsBody, championId)
+    const trend = trendBody === undefined ? undefined : parseQq101Trend(trendBody, championId)
+    const tiers = tiersBody === undefined ? undefined : parseQq101TierStats(tiersBody, championId)
+    const durations = durationsBody === undefined ? undefined : parseQq101Durations(durationsBody, championId)
     const input: Qq101RankedDetailsInput = {
       date: overview.date,
       patch: overview.patch,

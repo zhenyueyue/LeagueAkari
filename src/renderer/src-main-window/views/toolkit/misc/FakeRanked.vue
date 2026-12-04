@@ -81,8 +81,8 @@
 </template>
 
 <script setup lang="ts">
-import SettingsRow from '@main-window/settings-navigation/NavigableSettingsRow.vue'
-import SettingsSection from '@main-window/settings-navigation/NavigableSettingsSection.vue'
+import SettingsRow from '@renderer-shared/components/settings-navigation/SettingsRow.vue'
+import SettingsSection from '@renderer-shared/components/settings-navigation/SettingsSection.vue'
 import { useInstance } from '@renderer-shared/shards'
 import { AutoMiscRenderer } from '@renderer-shared/shards/auto-misc'
 import { useAutoMiscStore } from '@renderer-shared/shards/auto-misc/store'
@@ -130,12 +130,12 @@ const handleSet = async () => {
     await am.setRankedStatus(rankedStatus)
 
     if (!lcs.isConnected) {
-      message.success(t('toolkit.fakeRanked.saved'), { duration: 1000 })
+      message.success(() => t('toolkit.fakeRanked.saved'), { duration: 1000 })
       return
     }
 
     await am.applyRankedStatus(rankedStatus)
-    message.success(t('toolkit.fakeRanked.commonSuccess'), { duration: 1000 })
+    message.success(() => t('toolkit.fakeRanked.commonSuccess'), { duration: 1000 })
   } catch (error) {
     notification.warning({
       title: () => t('toolkit.fakeRanked.set.failedNotification.title'),

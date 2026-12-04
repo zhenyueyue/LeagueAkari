@@ -5,39 +5,40 @@ import type {
   ChampionDataQuery,
   ChampionDataSourceId
 } from '@shared/data-adapter/champion-data'
+import {
+  CHAMPION_DATA_ARAMKIT_FEATURE_GATE,
+  CHAMPION_DATA_ARAMMETA_FEATURE_GATE,
+  CHAMPION_DATA_HAIDOUBANG_FEATURE_GATE,
+  CHAMPION_DATA_OPGG_FEATURE_GATE,
+  CHAMPION_DATA_QQ101_FEATURE_GATE
+} from '@shared/types/champion-data'
 
+import type { FeatureGatingMain } from '../feature-gating'
 import type { AkariLogger } from '../logger-factory'
-import type { MobxUtilsMain } from '../mobx-utils'
 import type { SetterSettingService } from '../setting-factory/setter-setting-service'
 import type { ChampionDataSettings, ChampionDataState } from './state'
 
 export const CHAMPION_DATA_MAIN_NAMESPACE = 'champion-data-main'
-export const CHAMPION_DATA_OPGG_FEATURE_GATE = 'champion-data.source.opgg'
-export const CHAMPION_DATA_QQ101_FEATURE_GATE = 'champion-data.source.qq101'
-export const CHAMPION_DATA_ARAMKIT_FEATURE_GATE = 'champion-data.source.aramkit'
-export const CHAMPION_DATA_ARAMMETA_FEATURE_GATE = 'champion-data.source.arammeta'
-export const CHAMPION_DATA_HAIDOUBANG_FEATURE_GATE = 'champion-data.source.haidoubang'
+export const CHAMPION_DATA_OPGG_NAMESPACE = `${CHAMPION_DATA_MAIN_NAMESPACE}/opgg`
+export {
+  CHAMPION_DATA_ARAMKIT_FEATURE_GATE,
+  CHAMPION_DATA_ARAMMETA_FEATURE_GATE,
+  CHAMPION_DATA_HAIDOUBANG_FEATURE_GATE,
+  CHAMPION_DATA_OPGG_FEATURE_GATE,
+  CHAMPION_DATA_QQ101_FEATURE_GATE
+}
 
-export function resolveChampionDataSourceGateAvailability(options: {
-  opggConfigured: boolean
-  qq101Configured: boolean
-  opggEnabled: boolean
-  qq101Enabled: boolean
-  aramkitConfigured?: boolean
-  aramkitEnabled?: boolean
-  arammetaConfigured?: boolean
-  arammetaEnabled?: boolean
-  haidoubangConfigured?: boolean
-  haidoubangEnabled?: boolean
-}) {
-  const legacyPublished = options.opggConfigured || options.qq101Configured
-  return {
-    opgg: legacyPublished ? options.opggEnabled : true,
-    qq101: legacyPublished ? options.qq101Enabled : true,
-    aramkit: options.aramkitConfigured ? Boolean(options.aramkitEnabled) : true,
-    arammeta: options.arammetaConfigured ? Boolean(options.arammetaEnabled) : true,
-    haidoubang: options.haidoubangConfigured ? Boolean(options.haidoubangEnabled) : true
-  }
+export interface ChampionDataMainContext {
+  namespace: string
+  featureGating: FeatureGatingMain
+  logger: AkariLogger
+  settingService: SetterSettingService<ChampionDataSettings>
+  settings: ChampionDataSettings
+  state: ChampionDataState
+}
+
+export interface ChampionDataLoadOptions {
+  signal?: AbortSignal
 }
 
 export interface ChampionDataSourceLoader {
@@ -59,10 +60,6 @@ export interface ChampionDataSourceLoader {
   ): Promise<ChampionDataDetails | null>
 }
 
-export interface ChampionDataLoadOptions {
-  signal?: AbortSignal
-}
-
 export interface ChampionDataService {
   loadPatches(
     query: ChampionDataQuery,
@@ -77,13 +74,4 @@ export interface ChampionDataService {
     championId: number,
     options?: ChampionDataLoadOptions
   ): Promise<ChampionDataLoadResult<ChampionDataDetails>>
-}
-
-export interface ChampionDataMainContext {
-  namespace: string
-  logger: AkariLogger
-  mobxUtils: MobxUtilsMain
-  settings: ChampionDataSettings
-  state: ChampionDataState
-  settingService: SetterSettingService<ChampionDataSettings>
 }

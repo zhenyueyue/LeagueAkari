@@ -142,3 +142,24 @@ export const useCdTimerWindowStore = defineStore(
     }
   }
 )
+
+export const useAugmentOverlayWindowStore = defineStore(
+  'shard:window-manager-renderer/augment-overlay-window',
+  () => {
+    const settings = shallowReactive({
+      enabled: true,
+      pinned: true,
+      opacity: 0.94,
+      clickThrough: true,
+      alignToCards: true,
+      showShortcut: 'Alt+A' as string | null
+    })
+
+    const basicWindowState = useBasicWindowStates()
+
+    return {
+      settings,
+      ...basicWindowState
+    }
+  }
+)

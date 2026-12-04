@@ -3,6 +3,7 @@ import type { SharedGlobalShard } from '@shared/akari-shard'
 import type { WindowManagerMain } from '.'
 import type { AkariProtocolMain } from '../akari-protocol'
 import type { AppCommonMain } from '../app-common'
+import type { AugmentAdvisorMain } from '../augment-advisor'
 import type { GameClientMain } from '../game-client'
 import type { AkariIpcMain } from '../ipc'
 import type { KeyboardShortcutsMain } from '../keyboard-shortcuts'
@@ -20,6 +21,7 @@ export interface WindowManagerMainContext {
   windowManagerClass: typeof WindowManagerMain
   windowManager: WindowManagerMain
   appCommon: AppCommonMain
+  augmentAdvisor: AugmentAdvisorMain
   ipc: AkariIpcMain
   settingService: SetterSettingService
   settingFactory: SettingFactoryMain

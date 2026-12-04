@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { AkariProtocolMain } from '../akari-protocol'
 import { AppCommonMain } from '../app-common'
+import { AugmentAdvisorMain } from '../augment-advisor'
 import { GameClientMain } from '../game-client'
 import { AkariIpcMain } from '../ipc'
 import { KeyboardShortcutsMain } from '../keyboard-shortcuts'
@@ -12,6 +13,7 @@ import { MobxUtilsMain } from '../mobx-utils'
 import { SelfUpdateMain } from '../self-update'
 import { SettingFactoryMain } from '../setting-factory'
 import { SetterSettingService } from '../setting-factory/setter-setting-service'
+import { AkariAugmentOverlayWindow } from './augment-overlay-window/window'
 import { AkariAuxWindow } from './aux-window/window'
 import { AkariCdTimerWindow } from './cd-timer-window/windows'
 import { WINDOW_MANAGER_MAIN_NAMESPACE, type WindowManagerMainContext } from './context'
@@ -38,6 +40,7 @@ export class WindowManagerMain implements IAkariShardInitDispose {
   public readonly opggWindow: AkariOpggWindow
   public readonly ongoingGameWindow: AkariOngoingGameWindow
   public readonly cdTimerWindow: AkariCdTimerWindow
+  public readonly augmentOverlayWindow: AkariAugmentOverlayWindow
 
   constructor(
     private readonly _ipc: AkariIpcMain,
@@ -49,6 +52,7 @@ export class WindowManagerMain implements IAkariShardInitDispose {
     private readonly _protocol: AkariProtocolMain,
     private readonly _keyboardShortcuts: KeyboardShortcutsMain,
     private readonly _appCommon: AppCommonMain,
+    private readonly _augmentAdvisor: AugmentAdvisorMain,
     private readonly _gameClient: GameClientMain,
     private readonly _selfUpdate: SelfUpdateMain
   ) {
@@ -71,12 +75,14 @@ export class WindowManagerMain implements IAkariShardInitDispose {
     this.opggWindow = new AkariOpggWindow(this._context)
     this.ongoingGameWindow = new AkariOngoingGameWindow(this._context)
     this.cdTimerWindow = new AkariCdTimerWindow(this._context)
+    this.augmentOverlayWindow = new AkariAugmentOverlayWindow(this._context)
     this._lifecycleController = new WindowManagerLifecycleController(this._context, {
       mainWindow: this.mainWindow,
       auxWindow: this.auxWindow,
       opggWindow: this.opggWindow,
       ongoingGameWindow: this.ongoingGameWindow,
-      cdTimerWindow: this.cdTimerWindow
+      cdTimerWindow: this.cdTimerWindow,
+      augmentOverlayWindow: this.augmentOverlayWindow
     })
   }
 
@@ -85,6 +91,7 @@ export class WindowManagerMain implements IAkariShardInitDispose {
       namespace: WindowManagerMain.id,
       windowManagerClass: WindowManagerMain,
       appCommon: this._appCommon,
+      augmentAdvisor: this._augmentAdvisor,
       windowManager: this,
       ipc: this._ipc,
       settingService: this._settingService,

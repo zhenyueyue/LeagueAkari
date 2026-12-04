@@ -1,0 +1,295 @@
+import icon from '@resources/LA_ICON.ico?asset&asarUnpack'
+import { screen } from 'electron'
+import { compareShallow, computed } from 'mobx'
+import { z } from 'zod'
+
+import { BaseAkariWindow } from '../base-akari-window'
+import type { WindowManagerMainContext } from '../context'
+import { AugmentOverlayWindowSettings, AugmentOverlayWindowState } from './state'
+
+export class AkariAugmentOverlayWindow extends BaseAkariWindow<
+  AugmentOverlayWindowState,
+  AugmentOverlayWindowSettings
+> {
+  static readonly NAMESPACE_SUFFIX = 'augment-overlay-window'
+  static readonly HTML_ENTRY = 'augment-overlay-window.html'
+  static readonly TITLE = 'Augment Advisor'
+  static readonly BASE_WIDTH = 920
+  static readonly FOUR_CARD_WIDTH = 1160
+  static readonly BASE_HEIGHT = 336
+  static readonly ALIGNED_HEIGHT = 172
+  static readonly MIN_WIDTH = 640
+  static readonly MIN_HEIGHT = 140
+
+  public readonly shortcutTargetId: string
+
+  constructor(_context: WindowManagerMainContext) {
+    const state = new AugmentOverlayWindowState()
+    const settings = new AugmentOverlayWindowSettings()
+
+    super(_context, AkariAugmentOverlayWindow.NAMESPACE_SUFFIX, state, settings, {
+      baseWidth: AkariAugmentOverlayWindow.BASE_WIDTH,
+      baseHeight: AkariAugmentOverlayWindow.BASE_HEIGHT,
+      minWidth: AkariAugmentOverlayWindow.MIN_WIDTH,
+      minHeight: AkariAugmentOverlayWindow.MIN_HEIGHT,
+      htmlEntry: AkariAugmentOverlayWindow.HTML_ENTRY,
+      rememberPosition: true,
+      rememberSize: false,
+      repositionWindowIfInvisible: true,
+      settingSchema: {
+        enabled: { default: settings.enabled, schema: z.boolean() },
+        pinned: {
+          default: settings.pinned,
+          schema: z.boolean(),
+          transform: () => true
+        },
+        clickThrough: { default: settings.clickThrough, schema: z.boolean() },
+        alignToCards: { default: settings.alignToCards, schema: z.boolean() },
+        showShortcut: { default: settings.showShortcut, schema: z.string().nullable() }
+      },
+      browserWindowOptions: {
+        title: AkariAugmentOverlayWindow.TITLE,
+        icon,
+        show: false,
+        frame: false,
+        resizable: false,
+        focusable: false,
+        type: 'panel',
+        alwaysOnTop: true,
+        maximizable: false,
+        minimizable: false,
+        fullscreenable: false,
+        transparent: true,
+        skipTaskbar: true,
+        roundedCorners: false,
+        hasShadow: false,
+        autoHideMenuBar: true,
+        backgroundColor: '#00000000',
+        webPreferences: {
+          backgroundThrottling: false
+        },
+        titleBarStyle: 'hidden'
+      }
+    })
+
+    this.shortcutTargetId = `${this._namespace}/show`
+  }
+
+  private _applyOverlayBehavior() {
+    if (!this._window || this._window.isDestroyed()) {
+      return
+    }
+
+    this._window.setSkipTaskbar(true)
+    this._window.setAlwaysOnTop(true, 'screen-saver', 1)
+
+    // Avoid `{ forward: true }` because forwarding mouse events on a transparent always-on-top
+    // window installs a low-level mouse hook on Windows that causes cursor micro-stutter.
+    const shouldIgnoreMouse =
+      this.settings.clickThrough && !this._context.augmentAdvisor.state.previewActive
+    if (shouldIgnoreMouse) {
+      this._window.setIgnoreMouseEvents(true)
+    } else {
+      this._window.setIgnoreMouseEvents(false)
+    }
+  }
+
+  private _watchAugmentOverlay() {
+    this._mobxUtils.reaction(
+      () => this.state.ready,
+      (ready) => {
+        if (!ready) return
+        this._applyOverlayBehavior()
+
+        this._window?.on('show', () => {
+          this._applyOverlayBehavior()
+        })
+
+        this._window?.on('system-context-menu', (event) => {
+          event.preventDefault()
+        })
+      },
+      { fireImmediately: true, equals: compareShallow }
+    )
+
+    this._mobxUtils.reaction(
+      () =>
+        [
+          this.state.ready,
+          this.settings.clickThrough,
+          this._context.augmentAdvisor.state.previewActive
+        ] as const,
+      ([ready]) => {
+        if (ready) {
+          this._applyOverlayBehavior()
+        }
+      },
+      { fireImmediately: true, equals: compareShallow }
+    )
+
+    this._mobxUtils.reaction(
+      () =>
+        [
+          this.settings.enabled,
+          this._context.augmentAdvisor.settings.enabled,
+          this._windowManager.state.isManagerFinishedInit
+        ] as const,
+      ([overlayEnabled, advisorEnabled, finishedInit]) => {
+        if (!finishedInit) return
+
+        if (overlayEnabled && advisorEnabled) {
+          this.createWindow()
+        } else {
+          this.close(true)
+        }
+      },
+      { fireImmediately: true, equals: compareShallow, delay: 400 }
+    )
+
+    this._mobxUtils.reaction(
+      () => this.settings.showShortcut,
+      (shortcut) => {
+        this._keyboardShortcuts.unregisterByTargetId(this.shortcutTargetId)
+        if (!shortcut) return
+
+        try {
+          this._keyboardShortcuts.register(this.shortcutTargetId, shortcut, 'normal', () => {
+            if (this.state.show) {
+              this.hide()
+            } else {
+              this.show(true)
+              this._applyOverlayBehavior()
+            }
+          })
+        } catch {
+          this._logger.warn(`Failed to register augment-overlay shortcut: ${shortcut}`)
+          this._settingService.set('showShortcut', null)
+        }
+      },
+      { fireImmediately: true }
+    )
+
+    const shouldAutoShow = computed(() => {
+      if (
+        !this.state.ready ||
+        !this.settings.enabled ||
+        !this._context.augmentAdvisor.settings.enabled
+      ) {
+        return false
+      }
+
+      if (this._context.augmentAdvisor.state.previewActive) {
+        return true
+      }
+
+      if (!this._context.augmentAdvisor.settings.autoShowOverlay) {
+        return false
+      }
+
+      const result = this._context.augmentAdvisor.state.result
+      return Boolean(result && result.offers.length > 0)
+    })
+
+    this._mobxUtils.reaction(
+      () => shouldAutoShow.get(),
+      (shouldShow) => {
+        if (shouldShow) {
+          this._syncWindowPlacement()
+          this.show(true)
+          this._applyOverlayBehavior()
+        } else {
+          this.hide()
+        }
+      },
+      { fireImmediately: true }
+    )
+
+    this._mobxUtils.reaction(
+      () =>
+        [
+          this._context.augmentAdvisor.state.result,
+          this.settings.alignToCards,
+          this._context.augmentAdvisor.state.previewActive
+        ] as const,
+      ([result]) => {
+        if (result && result.offers.length > 0) {
+          this._syncWindowPlacement()
+        }
+      }
+    )
+  }
+
+  private _syncWindowPlacement() {
+    if (!this._window || this._window.isDestroyed()) return
+    const result = this._context.augmentAdvisor.state.result
+    const isPreview = this._context.augmentAdvisor.state.previewActive
+
+    // When alignToCards is enabled and OCR provided physical screen coordinates of the
+    // augment card band, position the transparent overlay directly ABOVE the card top border
+    // so zero pixels overlap the in-game card artwork or icons.
+    if (this.settings.alignToCards && !isPreview && result?.captureBand) {
+      const dipBand = screen.screenToDipRect(this._window, result.captureBand)
+      const display = screen.getDisplayMatching(dipBand)
+      const overlayHeight = AkariAugmentOverlayWindow.ALIGNED_HEIGHT
+      const targetWidth = Math.max(AkariAugmentOverlayWindow.MIN_WIDTH, dipBand.width)
+      const targetX = dipBand.x
+      // Card title band sits at y=0.36..0.47 (h=0.11); card top border sits at y≈0.175.
+      const cardTopY = dipBand.y - Math.round(dipBand.height * 1.68)
+      const targetY = Math.max(display.workArea.y + 2, cardTopY - overlayHeight - 2)
+
+      this._setBoundsSafely({
+        x: Math.round(targetX),
+        y: Math.round(targetY),
+        width: Math.round(targetWidth),
+        height: overlayHeight
+      })
+      return
+    }
+
+    const offerCount = result?.offers.length ?? 3
+    const targetWidth =
+      offerCount >= 4
+        ? AkariAugmentOverlayWindow.FOUR_CARD_WIDTH
+        : AkariAugmentOverlayWindow.BASE_WIDTH
+    const bounds = this._window.getBounds()
+    if (bounds.width === targetWidth && bounds.height === AkariAugmentOverlayWindow.BASE_HEIGHT) {
+      return
+    }
+    const nextX = Math.round(bounds.x + (bounds.width - targetWidth) / 2)
+    this._setBoundsSafely({
+      x: nextX,
+      y: bounds.y,
+      width: targetWidth,
+      height: AkariAugmentOverlayWindow.BASE_HEIGHT
+    })
+  }
+
+  private _setBoundsSafely(bounds: { x: number; y: number; width: number; height: number }) {
+    if (!this._window || this._window.isDestroyed()) return
+    this._window.setResizable(true)
+    this._window.setBounds(bounds)
+    this._window.setResizable(false)
+  }
+
+  override async onInit() {
+    await super.onInit()
+
+    this._watchAugmentOverlay()
+  }
+
+  override showOrRestore(_inactive = false) {
+    super.showOrRestore(true)
+    this._syncWindowPlacement()
+    this._applyOverlayBehavior()
+  }
+
+  override show(_inactive = false) {
+    super.show(true)
+    this._syncWindowPlacement()
+    this._applyOverlayBehavior()
+  }
+
+  protected override getSettingPropKeys() {
+    return ['enabled', 'clickThrough', 'alignToCards', 'showShortcut'] as const
+  }
+}

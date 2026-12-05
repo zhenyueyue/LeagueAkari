@@ -1,13 +1,7 @@
 <template>
-  <div
-    class="mb-1 rounded border border-black/10 p-2 last:mb-0 dark:border-white/10"
-    v-if="balance && balanceItems.length"
-  >
-    <div
-      class="mb-2 flex items-center justify-between text-[13px] font-bold text-black dark:text-white"
-    >
-      {{ t('opgg.champion.balance.title') }}
-    </div>
+  <SettingsSection v-if="balance && balanceItems.length" section-id="balance" :title="t('opgg.champion.balance.title')">
+    <div class="p-3">
+    
 
     <div class="grid grid-cols-4 gap-y-2">
       <div
@@ -29,10 +23,13 @@
         </div>
       </div>
     </div>
-  </div>
+  
+    </div>
+  </SettingsSection>
 </template>
 
 <script setup lang="ts">
+import SettingsSection from '@renderer-shared/components/settings-navigation/SettingsSection.vue'
 import { useAkariResourceProvider } from '@renderer-shared/providers/akari-resource'
 import { getOpggAramBalanceAdjustments } from '@shared/data-adapter/opgg-aram-balance'
 import { useTranslation } from 'i18next-vue'

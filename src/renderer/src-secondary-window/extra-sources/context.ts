@@ -660,12 +660,27 @@ export function provideOpgg(lockedSource: ChampionDataSourceId) {
     }
   })
 
+  // Same as OP.GG / 101 `removeCurrentGamePage()`: auto-opened champion tabs close when the game ends.
+  const sessionOpenedChampionId = ref<number | null>(null)
+
+  const closeSessionChampionTab = () => {
+    if (
+      sessionOpenedChampionId.value != null &&
+      currentTab.value === 'champion' &&
+      championId.value === sessionOpenedChampionId.value
+    ) {
+      setTab('champions')
+    }
+    sessionOpenedChampionId.value = null
+  }
+
   // handle to champion (if supported)
   // and auto
   watchDebounced(
     activeSession,
     async (active) => {
       if (!active || active.gameMode !== 'KIWI') {
+        closeSessionChampionTab()
         return
       }
 
@@ -701,6 +716,7 @@ export function provideOpgg(lockedSource: ChampionDataSourceId) {
       ) {
         currentTab.value = 'champion'
         championId.value = active.championId
+        sessionOpenedChampionId.value = active.championId
 
         const updated = await update({
           championId: active.championId,

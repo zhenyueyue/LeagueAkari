@@ -1,11 +1,7 @@
 <template>
-  <div
-    class="mb-1 rounded border border-black/10 p-2 last:mb-0 dark:border-[#37373c]"
-    v-if="champion && canAddItemSet"
-  >
-    <div class="mb-2 flex items-center justify-between text-[13px] font-bold">
-      {{ t('opgg.champion.applyRunesText') }}
-    </div>
+  <SettingsSection v-if="champion && canAddItemSet" section-id="builds" :title="t('opgg.champion.applyRunesText')">
+    <div class="p-3">
+    
     <div class="card-content">
       <div class="flex h-10 items-center justify-between">
         <span class="text-[13px]">{{ t('opgg.champion.applyRunes') }}</span>
@@ -22,10 +18,13 @@
         </div>
       </div>
     </div>
-  </div>
+  
+    </div>
+  </SettingsSection>
 </template>
 
 <script setup lang="ts">
+import SettingsSection from '@renderer-shared/components/settings-navigation/SettingsSection.vue'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { useTranslation } from 'i18next-vue'
 import { NButton } from 'naive-ui'

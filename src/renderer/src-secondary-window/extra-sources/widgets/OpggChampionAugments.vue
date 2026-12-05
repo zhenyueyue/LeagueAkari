@@ -1,14 +1,13 @@
 <template>
-  <div
-    class="mb-1 rounded border border-black/10 p-2 last:mb-0 dark:border-[#37373c]"
-    v-if="augments && Object.keys(augments).length"
-  >
+  <SettingsSection v-if="augments && Object.keys(augments).length" section-id="augments">
+    <template #header>
+      <div class="flex items-center justify-between gap-3">
+        <span class="settings-section-title">{{ t('opgg.champion.augments') }}</span>
+        <ExpandButton v-model:expanded="isAugmentsExpanded" />
+      </div>
+    </template>
+    <div class="p-3">
     <NTabs v-model:value="augmentTab" size="small" :animated="false">
-      <template #suffix>
-        <NCheckbox size="small" v-model:checked="isAugmentsExpanded">
-          {{ t('opgg.champion.showAll') }}
-        </NCheckbox>
-      </template>
 
       <!-- silver -->
       <NTabPane name="silver" v-if="augments && augments[1]">
@@ -137,15 +136,18 @@
         </div>
       </NTabPane>
     </NTabs>
-  </div>
+    </div>
+  </SettingsSection>
 </template>
 
 <script setup lang="ts">
+import SettingsSection from '@renderer-shared/components/settings-navigation/SettingsSection.vue'
+import ExpandButton from '@secondary-window/components/champion-statistics/ExpandButton.vue'
 import AugmentDisplay from '@renderer-shared/components/widgets/AugmentDisplay.vue'
 import { useAkariResourceProvider } from '@renderer-shared/providers/akari-resource'
 import { OpggArenaAugmentGroup } from '@shared/types/opgg-legacy'
 import { useTranslation } from 'i18next-vue'
-import { NCheckbox, NTabPane, NTabs } from 'naive-ui'
+import { NTabPane, NTabs } from 'naive-ui'
 import { computed, ref, watchEffect } from 'vue'
 
 import { useOpgg } from '../context'

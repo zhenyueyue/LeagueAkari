@@ -1,14 +1,10 @@
 <template>
-  <div
-    class="mb-1 rounded border border-black/10 p-2 last:mb-0 dark:border-[#37373c]"
-    v-if="champion && champion.data.runes && champion.data.runes.length"
-  >
-    <div class="mb-2 flex items-center justify-between text-[13px] font-bold">
-      {{ t('opgg.champion.runes') }}
-      <NCheckbox size="small" v-model:checked="isRunesExpanded">
-        {{ t('opgg.champion.showAll') }}
-      </NCheckbox>
-    </div>
+  <SettingsSection v-if="champion && champion.data.runes && champion.data.runes.length" section-id="runes" :title="t('opgg.champion.runes')">
+    <template #headerSuffix>
+      <ExpandButton v-model:expanded="isRunesExpanded" />
+    </template>
+    <div class="p-3">
+    
 
     <!--  runes -->
     <div
@@ -69,15 +65,19 @@
         </div>
       </div>
     </div>
-  </div>
+  
+    </div>
+  </SettingsSection>
 </template>
 
 <script setup lang="ts">
+import SettingsSection from '@renderer-shared/components/settings-navigation/SettingsSection.vue'
+import ExpandButton from '@secondary-window/components/champion-statistics/ExpandButton.vue'
 import PerkDisplay from '@renderer-shared/components/widgets/PerkDisplay.vue'
 import PerkstyleDisplay from '@renderer-shared/components/widgets/PerkstyleDisplay.vue'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { useTranslation } from 'i18next-vue'
-import { NButton, NCheckbox } from 'naive-ui'
+import { NButton } from 'naive-ui'
 import { ref, watchEffect } from 'vue'
 
 import { useOpgg } from '../context'

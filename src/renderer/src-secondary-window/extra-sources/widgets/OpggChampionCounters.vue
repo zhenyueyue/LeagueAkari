@@ -1,11 +1,6 @@
 <template>
-  <div
-    class="mb-1 rounded border border-black/10 p-2 last:mb-0 dark:border-[#37373c]"
-    v-if="champion && thatPosition && thatPosition.counters.length"
-  >
-    <!-- title line (title + expand) -->
-    <div class="mb-2 flex items-center justify-between text-[13px] font-bold">
-      {{ isCountersExpanded ? t('opgg.champion.allCounters') : t('opgg.champion.counter') }}
+  <SettingsSection v-if="champion && thatPosition && thatPosition.counters.length" section-id="matchups" :title="isCountersExpanded ? t('opgg.champion.allCounters') : t('opgg.champion.counter')">
+    <template #headerSuffix>
       <NSwitch
         size="small"
         v-model:value="isCountersExpanded"
@@ -20,7 +15,9 @@
         <template #checked>{{ t('opgg.champion.allC') }}</template>
         <template #unchecked>{{ t('opgg.champion.counterC') }}</template>
       </NSwitch>
-    </div>
+    </template>
+    <div class="p-3">
+    
 
     <!-- expanded (注意展开和没有展开，用的数据不同。但一般来说既然后 thatPosition 数据，那么 champion.data.counters 数据也应该存在) -->
     <div class="counters flex flex-wrap gap-2" v-if="isCountersExpanded">
@@ -95,10 +92,13 @@
         {{ t('opgg.champion.empty') }}
       </div>
     </div>
-  </div>
+  
+    </div>
+  </SettingsSection>
 </template>
 
 <script setup lang="ts">
+import SettingsSection from '@renderer-shared/components/settings-navigation/SettingsSection.vue'
 import LcuImage from '@renderer-shared/components/LcuImage.vue'
 import { championIconUri } from '@renderer-shared/shards/league-client/game-data-assets'
 import { useTranslation } from 'i18next-vue'

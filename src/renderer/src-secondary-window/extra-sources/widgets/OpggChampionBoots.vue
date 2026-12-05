@@ -1,17 +1,10 @@
 <template>
-  <div
-    class="mb-1 rounded border border-black/10 p-2 last:mb-0 dark:border-[#37373c]"
-    v-if="champion && champion.data.boots.length"
-  >
-    <div class="mb-2 flex items-center justify-between text-[13px] font-bold">
-      {{ t('opgg.champion.boots')
-      }}<NCheckbox
-        v-if="champion.data.boots.length > 4"
-        size="small"
-        v-model:checked="isBootsExpanded"
-        >{{ t('opgg.champion.showAll') }}</NCheckbox
-      >
-    </div>
+  <SettingsSection v-if="champion && champion.data.boots.length" section-id="boots" :title="t('opgg.champion.boots')">
+    <template v-if="champion.data.boots.length > 4" #headerSuffix>
+      <ExpandButton v-model:expanded="isBootsExpanded" />
+    </template>
+    <div class="p-3">
+    
     <div class="grid grid-cols-2 gap-x-3">
       <div
         class="mb-1 flex items-center gap-1 last:mb-0"
@@ -54,14 +47,18 @@
         </div>
       </div>
     </div>
-  </div>
+  
+    </div>
+  </SettingsSection>
 </template>
 
 <script setup lang="ts">
+import SettingsSection from '@renderer-shared/components/settings-navigation/SettingsSection.vue'
+import ExpandButton from '@secondary-window/components/champion-statistics/ExpandButton.vue'
 import ItemDisplay from '@renderer-shared/components/widgets/ItemDisplay.vue'
 import { ArrowForwardIosOutlined as ArrowForwardIosOutlinedIcon } from '@vicons/material'
 import { useTranslation } from 'i18next-vue'
-import { NCheckbox, NIcon } from 'naive-ui'
+import { NIcon } from 'naive-ui'
 import { ref, watchEffect } from 'vue'
 
 import { useOpgg } from '../context'

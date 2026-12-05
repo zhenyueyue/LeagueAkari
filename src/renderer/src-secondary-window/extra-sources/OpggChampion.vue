@@ -1,5 +1,5 @@
 <template>
-  <div class="relative h-full">
+  <div class="relative flex h-full min-h-0 flex-col">
     <!-- spinning... -->
     <NSpin v-if="isLoading" class="absolute inset-0 z-10 dark:bg-black/50">
       <template #description>
@@ -11,141 +11,103 @@
       </template>
     </NSpin>
 
-    <NScrollbar v-if="champion">
-      <div class="grid grid-cols-1 gap-2 lg:grid-cols-2">
-        <!-- summary -->
-        <div class="flex h-20 items-center gap-3 px-2 pt-1 pb-3" v-if="summary && stats">
-          <ChampionIcon
-            round
-            class="size-14 ring-2"
-            :champion-id="summary.id"
-            :class="getTierRingColorClass(stats.tier_data.tier)"
+    <SettingsSectionProvider :viewport="viewport">
+      <ChampionSectionNavigation v-if="champion && !isEmpty && effectiveSource" :source="effectiveSource" />
+      <NScrollbar
+        v-if="champion && championId"
+        ref="scrollbar"
+        class="min-h-0 flex-1"
+        content-class="flex min-h-full flex-col"
+      >
+        <ChampionTabFrame :champion-id="championId" :visible="Boolean(champion)" content-class="gap-4">
+          <ChampionTabPlaceholder
+            v-if="isEmpty"
+            :champion-id="championId"
+            :description="t('opgg.champion.empty')"
           />
 
-          <!-- T 级 / 名字 / 位置 -->
-          <div class="mr-auto">
-            <div class="text-lg font-bold">
-              {{ resources.champions.name(summary.id) }}
-            </div>
-            <div class="flex items-center gap-2">
-              <div
-                v-if="stats"
-                class="text-sm font-bold"
-                :class="getTierTextColorClass(stats.tier_data.tier)"
-              >
-                {{ tierText }}
-              </div>
-              <div
-                class="text-[13px] text-black/80 dark:text-white/80"
-                v-if="position && position !== 'none'"
-              >
-                {{ t(`opgg.filters.positions.${position}`) || position }}
-              </div>
-            </div>
-          </div>
-
-          <!-- stats -->
-          <div class="flex w-43 flex-wrap justify-end gap-2 self-end" v-if="stats">
-            <!-- cherry 平均排名 -->
-            <div class="w-12.5" v-if="stats.total_place && stats.play">
-              <div class="text-[11px] text-black/70 dark:text-white/70">
-                {{ t('opgg.champion.avgPlace') }}
-              </div>
-              <div class="text-[13px] font-bold">
-                {{ (stats.total_place / (stats.play || 1)).toFixed(2) }}
-              </div>
-            </div>
-
-            <!-- cherry 吃鸡率 -->
-            <div class="w-12.5" v-if="stats.first_place && stats.play">
-              <div class="text-[11px] text-black/70 dark:text-white/70">
-                {{ t('opgg.champion.1st') }}
-              </div>
-              <div class="text-[13px] font-bold">
-                {{ ((stats.first_place / (stats.play || 1)) * 100).toFixed(2) }}%
-              </div>
-            </div>
-
-            <!-- 胜率 1 -->
-            <div class="w-12.5" v-if="stats.win_rate">
-              <div class="text-[11px] text-black/70 dark:text-white/70">
-                {{ t('opgg.champion.winRate') }}
-              </div>
-              <div class="text-[13px] font-bold">{{ (stats.win_rate * 100).toFixed(2) }}%</div>
-            </div>
-
-            <!-- 选取率 -->
-            <div class="w-12.5" v-if="stats.pick_rate">
-              <div class="text-[11px] text-black/70 dark:text-white/70">
-                {{ t('opgg.champion.pickRate') }}
-              </div>
-              <div class="text-[13px] font-bold">{{ (stats.pick_rate * 100).toFixed(2) }}%</div>
-            </div>
-
-            <!-- 禁用率 -->
-            <div class="w-12.5" v-if="stats.ban_rate">
-              <div class="text-[11px] text-black/70 dark:text-white/70">
-                {{ t('opgg.champion.banRate') }}
-              </div>
-              <div class="text-[13px] font-bold">{{ (stats.ban_rate * 100).toFixed(2) }}%</div>
-            </div>
-          </div>
-        </div>
-
-        <!--
-          Mayhem order matches OP.GG / 101: augments, then spells / skills / items.
-          Empty widgets still self-hide. Non-Mayhem keeps the broader OP.GG stack.
-        -->
-        <template v-if="mode === 'aram_mayhem'">
-          <OpggChampionKiwiAugments />
-          <OpggChampionSpells />
-          <OpggChampionSkills />
-          <OpggChampionImportItemSet />
-          <OpggChampionStarterItems />
-          <OpggChampionBoots />
-          <OpggChampionCoreItems />
-          <OpggChampionLastItems />
-          <OpggChampionSynergies />
-        </template>
-        <template v-else>
-          <OpggChampionBalance />
-          <OpggChampionCounters />
-          <OpggChampionKiwiAugments />
-          <OpggChampionSpells />
-          <OpggChampionRunes />
-          <OpggChampionSynergies />
-          <OpggChampionAugments />
-          <OpggChampionSkills />
-          <OpggChampionImportItemSet />
-          <OpggChampionStarterItems />
-          <OpggChampionBoots />
-          <OpggChampionPrismItems />
-          <OpggChampionCoreItems />
-          <OpggChampionLastItems />
-        </template>
-
-        <div v-if="isEmpty">
-          <div
-            class="rounded border border-black/10 p-2 py-14 text-center text-sm font-bold text-black/60 last:mb-0 dark:border-[#37373c] dark:text-white/60"
+          <ChampionTabHeader
+            v-else
+            :champion-id="championId"
+            :tier="headerTier"
+            :position="headerPosition"
           >
-            {{ t('opgg.champion.empty') }}
+            <template v-if="stats">
+              <ChampionTabHeaderStat v-if="stats.total_place && stats.play" :label="t('opgg.champion.avgPlace')">
+                {{ (stats.total_place / (stats.play || 1)).toFixed(2) }}
+              </ChampionTabHeaderStat>
+              <ChampionTabHeaderStat v-if="stats.first_place && stats.play" :label="t('opgg.champion.1st')">
+                {{ ((stats.first_place / (stats.play || 1)) * 100).toFixed(2) }}%
+              </ChampionTabHeaderStat>
+              <ChampionTabHeaderStat
+                v-if="stats.win_rate"
+                :label="t('opgg.champion.winRate')"
+                :color="getWinRateColor(stats.win_rate)"
+              >
+                {{ (stats.win_rate * 100).toFixed(2) }}%
+              </ChampionTabHeaderStat>
+              <ChampionTabHeaderStat v-if="stats.pick_rate" :label="t('opgg.champion.pickRate')">
+                {{ (stats.pick_rate * 100).toFixed(2) }}%
+              </ChampionTabHeaderStat>
+              <ChampionTabHeaderStat v-if="stats.ban_rate" :label="t('opgg.champion.banRate')">
+                {{ (stats.ban_rate * 100).toFixed(2) }}%
+              </ChampionTabHeaderStat>
+            </template>
+          </ChampionTabHeader>
+
+          <!--
+            Header stays outside the widget grid so the splash never sits beside
+            强化符文 / filters. Mayhem order matches OP.GG / 101; empty widgets hide themselves.
+          -->
+          <div v-if="!isEmpty" class="relative grid grid-cols-1 gap-x-3 gap-y-4 lg:grid-cols-2">
+            <template v-if="mode === 'aram_mayhem'">
+              <OpggChampionKiwiAugments />
+              <OpggChampionSpells />
+              <OpggChampionSkills />
+              <OpggChampionImportItemSet />
+              <OpggChampionStarterItems />
+              <OpggChampionBoots />
+              <OpggChampionCoreItems />
+              <OpggChampionLastItems />
+              <OpggChampionSynergies />
+            </template>
+            <template v-else>
+              <OpggChampionBalance />
+              <OpggChampionCounters />
+              <OpggChampionKiwiAugments />
+              <OpggChampionSpells />
+              <OpggChampionRunes />
+              <OpggChampionSynergies />
+              <OpggChampionAugments />
+              <OpggChampionSkills />
+              <OpggChampionImportItemSet />
+              <OpggChampionStarterItems />
+              <OpggChampionBoots />
+              <OpggChampionPrismItems />
+              <OpggChampionCoreItems />
+              <OpggChampionLastItems />
+            </template>
           </div>
-        </div>
-      </div>
-    </NScrollbar>
+        </ChampionTabFrame>
+      </NScrollbar>
+    </SettingsSectionProvider>
   </div>
 </template>
 
 <script setup lang="ts">
-import ChampionIcon from '@renderer-shared/components/widgets/ChampionIcon.vue'
-import { useAkariResourceProvider } from '@renderer-shared/providers/akari-resource'
+import { useScrollbarViewport } from '@renderer-shared/composables/useScrollbarViewport'
+import { SettingsSectionProvider } from '@renderer-shared/components/settings-navigation/section-scope'
+import ChampionSectionNavigation from '@secondary-window/components/champion-tab/ChampionSectionNavigation.vue'
+import ChampionTabHeaderStat from '@secondary-window/components/champion-tab/ChampionTabHeaderStat.vue'
+import ChampionTabFrame from '@secondary-window/components/champion-tab/ChampionTabFrame.vue'
+import ChampionTabHeader from '@secondary-window/components/champion-tab/ChampionTabHeader.vue'
+import ChampionTabPlaceholder from '@secondary-window/components/champion-tab/ChampionTabPlaceholder.vue'
+import { useWinRateTheme } from '@secondary-window/components/champion-statistics/theme'
 import { useTranslation } from 'i18next-vue'
 import { NButton, NScrollbar, NSpin } from 'naive-ui'
 import { computed } from 'vue'
 
-import { formatChampionTierText } from './champion-data-view-model'
 import { useOpgg } from './context'
-import { getTierRingColorClass, getTierTextColorClass } from './utils/theme'
 import OpggChampionAugments from './widgets/OpggChampionAugments.vue'
 import OpggChampionBalance from './widgets/OpggChampionBalance.vue'
 import OpggChampionBoots from './widgets/OpggChampionBoots.vue'
@@ -161,11 +123,12 @@ import OpggChampionSpells from './widgets/OpggChampionSpells.vue'
 import OpggChampionStarterItems from './widgets/OpggChampionStarterItems.vue'
 import OpggChampionSynergies from './widgets/OpggChampionSynergies.vue'
 
-const { champion, position, mode, kiwiAugments, cancel, isLoading } = useOpgg()
+const { champion, championId, position, mode, kiwiAugments, cancel, isLoading, effectiveSource } =
+  useOpgg()
 
 const { t } = useTranslation()
-
-const resources = useAkariResourceProvider()
+const { getWinRateColor } = useWinRateTheme()
+const viewport = useScrollbarViewport('scrollbar')
 
 const summary = computed(() => {
   if (!champion.value) {
@@ -191,11 +154,16 @@ const stats = computed(() => {
   return positionStats
 })
 
-const tierText = computed(() => {
-  if (!champion.value) return '-'
-  const text = formatChampionTierText(stats.value)
-  if (text === '-' || stats.value?.tier_label || stats.value?.tier === 0) return text
-  return t('opgg.champion.tierText', { tier: text })
+const headerTier = computed(() => {
+  const tier = stats.value?.tier_data?.tier ?? stats.value?.tier
+  return typeof tier === 'number' ? tier : null
+})
+
+const headerPosition = computed(() => {
+  if ((mode.value !== 'ranked' && mode.value !== 'flex') || !position.value || position.value === 'none') {
+    return null
+  }
+  return { value: position.value, label: t(`opgg.filters.positions.${position.value}`) }
 })
 
 const isEmpty = computed(() => {

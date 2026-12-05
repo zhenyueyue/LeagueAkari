@@ -1,14 +1,10 @@
 <template>
-  <div
-    class="mb-1 rounded border border-black/10 p-2 last:mb-0 dark:border-[#37373c]"
-    v-if="champion && champion.data.synergies && champion.data.synergies.length"
-  >
-    <div class="mb-2 flex items-center justify-between text-[13px] font-bold">
-      {{ t('opgg.champion.synergies')
-      }}<NCheckbox size="small" v-model:checked="isSynergiesExpanded">{{
-        t('opgg.champion.showAll')
-      }}</NCheckbox>
-    </div>
+  <SettingsSection v-if="champion && champion.data.synergies && champion.data.synergies.length" section-id="synergies" :title="t('opgg.champion.synergies')">
+    <template #headerSuffix>
+      <ExpandButton v-model:expanded="isSynergiesExpanded" />
+    </template>
+    <div class="p-3">
+    
     <div
       class="mb-1 flex items-center gap-1 last:mb-0"
       v-for="(s, i) of champion.data.synergies.slice(0, isSynergiesExpanded ? Infinity : 4)"
@@ -81,14 +77,18 @@
         </div>
       </div>
     </div>
-  </div>
+  
+    </div>
+  </SettingsSection>
 </template>
 
 <script setup lang="ts">
+import SettingsSection from '@renderer-shared/components/settings-navigation/SettingsSection.vue'
+import ExpandButton from '@secondary-window/components/champion-statistics/ExpandButton.vue'
 import LcuImage from '@renderer-shared/components/LcuImage.vue'
 import { useAkariResourceProvider } from '@renderer-shared/providers/akari-resource'
 import { useTranslation } from 'i18next-vue'
-import { NCheckbox } from 'naive-ui'
+import { } from 'naive-ui'
 import { ref, watchEffect } from 'vue'
 
 import { useOpgg } from '../context'

@@ -1,5 +1,5 @@
 <template>
-  <div class="relative flex flex-col px-2 pt-1 pb-2">
+  <div class="relative flex h-full min-h-0 flex-col px-2 pt-1 pb-2">
     <OpggTabAndFilters class="mb-1" />
     <NEmpty
       v-if="isDataUnavailable"

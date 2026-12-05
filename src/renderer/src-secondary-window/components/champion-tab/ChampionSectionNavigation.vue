@@ -99,6 +99,27 @@ const chapters: Partial<
   }
 }
 
+const extraSourceChapters: Record<string, { icon: Component; titleKey: string }> = {
+  balance: { icon: Scale, titleKey: 'opgg.champion.balance.title' },
+  matchups: { icon: ArrowsCross, titleKey: 'opgg.champion.matchups' },
+  augments: { icon: Hexagon, titleKey: 'opgg.champion.augments' },
+  'summoner-spells': { icon: Bolt, titleKey: 'opgg.champion.spells' },
+  runes: { icon: Diamond, titleKey: 'opgg.champion.runes' },
+  synergies: { icon: Users, titleKey: 'opgg.champion.synergies' },
+  'skill-order': { icon: ListNumbers, titleKey: 'opgg.champion.abilityBuild' },
+  starting: { icon: Backpack, titleKey: 'opgg.champion.starterItemText' },
+  boots: { icon: Shoe, titleKey: 'opgg.champion.boots' },
+  core: { icon: Box, titleKey: 'opgg.champion.coreItemText' },
+  prism: { icon: Diamond, titleKey: 'opgg.champion.prismItemText' },
+  items: { icon: LayoutGrid, titleKey: 'opgg.champion.itemText' },
+  builds: { icon: Stack, titleKey: 'opgg.itemProgression.title' }
+}
+
+chapters.aramkit = extraSourceChapters
+chapters.arammeta = extraSourceChapters
+chapters.haidoubang = extraSourceChapters
+chapters.hexdata = extraSourceChapters
+
 const { t } = useTranslation()
 const theme = useThemeVars()
 const { sectionIds, visibleSections, scrollToSection } = useSettingsSectionScope()

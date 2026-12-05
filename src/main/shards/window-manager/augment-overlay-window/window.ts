@@ -231,9 +231,9 @@ export class AkariAugmentOverlayWindow extends BaseAkariWindow<
     const isPreview = this._context.augmentAdvisor.state.previewActive
 
     // When alignToCards is enabled and every offer has an anchor, lay the transparent overlay window
-    // over the card row: it spans the card band horizontally and runs from just above the card top
-    // (status crest) down to the empty description area inside each card (above the cost control),
-    // so plaques hug that box. The rect is derived from the display size and fixed layout fractions
+    // over the card row: it spans the card band horizontally and runs from the card top down through
+    // the plaque band plus a bottom status-crest strip (under the cards, above C / reroll),
+    // so plaques hug the description box and the crest sits below. The rect is derived from the display size and fixed layout fractions
     // only — never from per-frame OCR boxes — so it cannot jump. Anchors alone are enough (a Tencent
     // log round may not carry captureBand yet).
     const canAlign =

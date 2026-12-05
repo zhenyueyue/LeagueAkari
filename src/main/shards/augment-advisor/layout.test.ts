@@ -41,30 +41,32 @@ describe('augment overlay layout (recalibrated from CN Mayhem screenshot)', () =
     expect(AUGMENT_PLAQUE_HEIGHT_Y).toBeCloseTo(AUGMENT_PLAQUE_BOTTOM_Y - AUGMENT_PLAQUE_TOP_Y, 5)
   })
 
-  it('covers from the status crest above the cards down to the plaque-area bottom', () => {
+  it('covers from the card top down through plaques and a bottom status-crest strip', () => {
     const bounds = computeAugmentOverlayBounds({ x: 0, y: 0, width: 1920, height: 1080 })!
     const band = computeAugmentCaptureBand(1920, 1080)!
     expect(bounds.x).toBe(band.x)
     expect(bounds.width).toBe(band.width)
-    expect(bounds.y).toBe(Math.round(1080 * AUGMENT_CARD_TOP_Y) - OVERLAY_STATUS_STRIP_HEIGHT)
-    expect(bounds.y + bounds.height).toBe(Math.round(1080 * AUGMENT_PLAQUE_BOTTOM_Y))
-    // Window must end above the card frame bottom / cost control.
-    expect(bounds.y + bounds.height).toBeLessThanOrEqual(Math.round(1080 * AUGMENT_CARD_BOTTOM_Y))
+    expect(bounds.y).toBe(Math.round(1080 * AUGMENT_CARD_TOP_Y))
+    // Window ends below the card bottom enough for the crest, still above deep HUD chrome.
+    expect(bounds.y + bounds.height).toBeGreaterThan(Math.round(1080 * AUGMENT_PLAQUE_BOTTOM_Y))
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(
+      Math.round(1080 * AUGMENT_CARD_BOTTOM_Y) + OVERLAY_STATUS_STRIP_HEIGHT
+    )
   })
 
   it('places the plaque block inside the empty description area, below the OCR title band', () => {
     for (const height of [1080, 1152, 1440]) {
       const bounds = computeAugmentOverlayBounds({ x: 0, y: 0, width: 1920, height })!
       const plaqueHeight = computeAugmentPlaqueBlockHeight(height)
-      const plaqueTop = bounds.y + bounds.height - plaqueHeight
-      const plaqueBottom = bounds.y + bounds.height
+      const inset = bounds.y + bounds.height - Math.round(height * AUGMENT_PLAQUE_BOTTOM_Y)
+      const plaqueBottom = bounds.y + bounds.height - inset
+      const plaqueTop = plaqueBottom - plaqueHeight
 
       expect(plaqueTop).toBeGreaterThanOrEqual(Math.round(height * AUGMENT_PLAQUE_TOP_Y) - 2)
       expect(plaqueBottom).toBe(Math.round(height * AUGMENT_PLAQUE_BOTTOM_Y))
 
       const bandBottom = (DEFAULT_AUGMENT_CAPTURE_BAND.y + DEFAULT_AUGMENT_CAPTURE_BAND.h) * height
       expect(plaqueTop).toBeGreaterThan(bandBottom)
-      // Must sit below the description text of the calibration shot (scaled).
       expect(plaqueTop).toBeGreaterThan(
         (CALIBRATION.descriptionTextBottomY / CALIBRATION.height) * height
       )
@@ -77,12 +79,13 @@ describe('augment overlay layout (recalibrated from CN Mayhem screenshot)', () =
     expect(computeAugmentOverlayBounds(display)!.x).toBeGreaterThanOrEqual(1920)
   })
 
-  it('matches the calibration shot pixel box within a few pixels', () => {
+  it('matches the calibration shot plaque box within a few pixels', () => {
     const { width, height, plaqueBoxTopY, plaqueBoxBottomY } = CALIBRATION
     const bounds = computeAugmentOverlayBounds({ x: 0, y: 0, width, height })!
     const plaqueHeight = computeAugmentPlaqueBlockHeight(height)
-    const plaqueTop = bounds.y + bounds.height - plaqueHeight
-    const plaqueBottom = bounds.y + bounds.height
+    const inset = bounds.y + bounds.height - Math.round(height * AUGMENT_PLAQUE_BOTTOM_Y)
+    const plaqueBottom = bounds.y + bounds.height - inset
+    const plaqueTop = plaqueBottom - plaqueHeight
     expect(Math.abs(plaqueTop - plaqueBoxTopY)).toBeLessThanOrEqual(12)
     expect(Math.abs(plaqueBottom - plaqueBoxBottomY)).toBeLessThanOrEqual(8)
   })

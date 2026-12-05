@@ -1,6 +1,9 @@
 import type { AugmentScreenBand, OcrPositionedLine } from '@shared/data-adapter/augment-advisor'
 import { desktopCapturer, screen } from 'electron'
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
 import type { AkariLogger } from '../logger-factory'
@@ -408,6 +411,10 @@ export class AugmentOcrExecutor {
   private _pending: PendingRequest | null = null
   private _busy = false
   private _gdiBlocked = false
+  /** Temp dir holding the worker .ps1 (EncodedCommand exceeds Windows' ~32767 argv limit). */
+  private _workerScriptDir: string | null = null
+  private _workerScriptPath: string | null = null
+  private _lastWorkerError: string | null = null
 
   constructor(private readonly _logger: AkariLogger) {}
 
@@ -418,7 +425,12 @@ export class AugmentOcrExecutor {
   async checkAvailability(languageTag?: string): Promise<boolean> {
     if (!this.isSupported()) return false
     const result = await this._sendCommand({ action: 'ping', languageTag: languageTag ?? '' })
-    return result.ok
+    if (!result.ok) {
+      const detail = result.error || this._lastWorkerError || 'unknown error'
+      this._logger.warn(`Augment advisor Windows OCR availability check failed: ${detail}`)
+      return false
+    }
+    return true
   }
 
   /**
@@ -645,6 +657,29 @@ export class AugmentOcrExecutor {
       this._worker = null
     }
     this._busy = false
+    this._cleanupWorkerScript()
+  }
+
+  private _cleanupWorkerScript() {
+    if (this._workerScriptDir) {
+      try {
+        rmSync(this._workerScriptDir, { recursive: true, force: true })
+      } catch {
+        // ignore
+      }
+    }
+    this._workerScriptDir = null
+    this._workerScriptPath = null
+  }
+
+  private _ensureWorkerScriptPath(): string {
+    if (this._workerScriptPath) return this._workerScriptPath
+    const dir = mkdtempSync(join(tmpdir(), 'akari-ocr-'))
+    const scriptPath = join(dir, 'worker.ps1')
+    writeFileSync(scriptPath, POWERSHELL_OCR_WORKER_SCRIPT, 'utf8')
+    this._workerScriptDir = dir
+    this._workerScriptPath = scriptPath
+    return scriptPath
   }
 
   private _ensureWorker(): ChildProcessWithoutNullStreams {
@@ -652,10 +687,20 @@ export class AugmentOcrExecutor {
       return this._worker
     }
 
-    const encoded = Buffer.from(POWERSHELL_OCR_WORKER_SCRIPT, 'utf16le').toString('base64')
+    // Launch via -File: the script's UTF-16LE EncodedCommand is ~33k chars and exceeds
+    // Windows' CreateProcess command-line limit (~32767), so the worker never started.
+    const scriptPath = this._ensureWorkerScriptPath()
+    this._lastWorkerError = null
     const child = spawn(
       'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        scriptPath
+      ],
       {
         stdio: ['pipe', 'pipe', 'pipe'],
         windowsHide: true
@@ -711,18 +756,22 @@ export class AugmentOcrExecutor {
     child.stderr.on('data', (chunk: Buffer) => {
       const text = chunk.toString('utf8').trim()
       if (text) {
+        this._lastWorkerError = text
         this._logger.warn(`Augment OCR worker stderr: ${text}`)
       }
     })
 
     child.on('exit', (code) => {
+      const reason = `OCR worker exited with code ${code ?? 'unknown'}`
+      this._lastWorkerError = reason
       if (this._worker === child) {
         this._worker = null
       }
-      this._rejectPending(`OCR worker exited with code ${code ?? 'unknown'}`)
+      this._rejectPending(reason)
     })
 
     child.on('error', (error) => {
+      this._lastWorkerError = error.message
       this._logger.warn(`Augment OCR worker process error: ${error.message}`)
       if (this._worker === child) {
         this._worker = null

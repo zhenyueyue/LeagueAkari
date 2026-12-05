@@ -63,11 +63,11 @@ export const AUGMENT_PLAQUE_TOP_Y = 0.5
 export const AUGMENT_PLAQUE_BOTTOM_Y = 0.642
 
 /**
- * Room above the card top reserved for the status crest, in DIPs. Per-card plaques sit INSIDE the
- * empty description area at the bottom of each card (see AUGMENT_PLAQUE_*_Y), so they never cover
- * the icon, title, or OCR title band (y 0.36..0.47).
+ * Room below the plaque band for the status crest (mode / HEXDATA / pool), in DIPs.
+ * Crest sits under the card row, above the C / reroll controls — not above the cards.
+ * Per-card plaques stay INSIDE the description area (see AUGMENT_PLAQUE_*_Y).
  */
-export const OVERLAY_STATUS_STRIP_HEIGHT = 40
+export const OVERLAY_STATUS_STRIP_HEIGHT = 36
 
 /**
  * Horizontal center of each augment card as a fraction of the OCR / overlay capture band (0 = band
@@ -118,8 +118,8 @@ export function computeAugmentCaptureBand(
 /**
  * Overlay window rect (in DIPs, absolute screen coordinates) for the aligned mode.
  * Horizontally it spans the card band (so per-card `anchorX` fractions map onto the window width);
- * vertically it runs from just above the card top (status crest) down to the plaque-area bottom
- * (inside the card, above the cost control), so plaques hug that empty description box.
+ * vertically it runs from the card top down through the plaque band and a bottom status-crest
+ * strip (below the cards, above the C / reroll controls).
  */
 export function computeAugmentOverlayBounds(display: {
   x: number
@@ -130,8 +130,12 @@ export function computeAugmentOverlayBounds(display: {
   const band = computeAugmentCaptureBand(display.width, display.height)
   if (!band) return null
 
-  const top = Math.round(display.height * AUGMENT_CARD_TOP_Y) - OVERLAY_STATUS_STRIP_HEIGHT
-  const bottom = Math.round(display.height * AUGMENT_PLAQUE_BOTTOM_Y)
+  const top = Math.round(display.height * AUGMENT_CARD_TOP_Y)
+  // Crest rides under the cards; keep it above typical C-key / reroll controls (~card bottom + a few px).
+  const bottom = Math.min(
+    Math.round(display.height * AUGMENT_CARD_BOTTOM_Y) + OVERLAY_STATUS_STRIP_HEIGHT,
+    Math.round(display.height * (AUGMENT_CARD_BOTTOM_Y + 0.028))
+  )
   const y = Math.max(0, top)
   return {
     x: display.x + band.x,
@@ -158,7 +162,11 @@ export function computeAugmentPlaqueBlockHeight(clientHeight: number): number {
  * helper so a future window that extends to the card frame bottom can still pin the plaque.
  */
 export function computeAugmentPlaqueBottomInset(clientHeight: number): number {
-  const windowBottom = Math.round(clientHeight * AUGMENT_PLAQUE_BOTTOM_Y)
+  const boundsBottom =
+    Math.min(
+      Math.round(clientHeight * AUGMENT_CARD_BOTTOM_Y) + OVERLAY_STATUS_STRIP_HEIGHT,
+      Math.round(clientHeight * (AUGMENT_CARD_BOTTOM_Y + 0.028))
+    )
   const plaqueBottom = Math.round(clientHeight * AUGMENT_PLAQUE_BOTTOM_Y)
-  return Math.max(0, windowBottom - plaqueBottom)
+  return Math.max(0, boundsBottom - plaqueBottom)
 }

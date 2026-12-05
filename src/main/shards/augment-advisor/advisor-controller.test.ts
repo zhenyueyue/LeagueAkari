@@ -307,6 +307,28 @@ describe('AugmentAdvisorController Tencent log source', () => {
     expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
   })
 
+  it('keeps a stashed 693 across source null (rotation) so game 2 can flush', async () => {
+    const { state, controller, fake, emitOffers } = withLog([{ lines: OFFER_LINES }])
+    state.setActiveMode(null)
+    state.setGameForeground(true)
+    state.setOcrAvailable(false)
+    emitOffers([1007, 3081, 2005])
+    expect(state.result).toBeNull()
+    expect((controller as any)._logOffers?.augmentIds).toEqual([1007, 3081, 2005])
+
+    // Log rotation / identity pause clears the source; must not wipe the controller stash.
+    fake.currentOffers = null
+    ;(controller as any)._handleLogOffers(null)
+    expect((controller as any)._logOffers?.augmentIds).toEqual([1007, 3081, 2005])
+
+    state.setActiveMode('aram_mayhem')
+    ;(controller as any)._flushPendingLogOffers()
+    await flush()
+    await flush()
+    expect(state.result?.detectionSource).toBe('log')
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
+  })
+
   it('publishes pending log offers after the game becomes foreground mid-round', async () => {
     const { state, controller, emitOffers } = withLog([{ lines: OFFER_LINES }])
     state.setGameForeground(false)

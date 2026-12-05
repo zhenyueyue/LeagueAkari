@@ -34,6 +34,7 @@ import type { AugmentAdvisorMainContext } from './context'
 import { augmentSlotAnchors } from './layout'
 import type { AugmentOcrExecutor } from './ocr-executor'
 import {
+  TENCENT_LOG_OFFER_TTL_MS,
   TencentLogAugmentSource,
   type TencentLogOffers,
   type TencentLogPick
@@ -467,6 +468,19 @@ export class AugmentAdvisorController {
     this._context.mobxUtils.reaction(
       () => this._context.leagueClient.data.gameflow.phase,
       (phase) => {
+        if (phase === 'InProgress' && !this._context.state.previewActive) {
+          // New game: re-arm mode from LCU (if known) and flush any 693 that arrived during load
+          // before the live client poll started — otherwise game 2+ can miss the first offer.
+          const mode = this._resolveModeFromLcu()
+          if (mode && mode !== this._context.state.activeMode) {
+            this._context.state.setActiveMode(mode)
+          }
+          if ((mode ?? this._context.state.activeMode) === 'aram_mayhem') {
+            this._flushPendingLogOffers()
+          }
+          void this._refreshGameForeground()
+          return
+        }
         if (phase !== 'InProgress' && !this._context.state.previewActive) {
           this._manualSelectedAugmentIds = []
           this._autoSelectedAugmentIds = []
@@ -486,6 +500,7 @@ export class AugmentAdvisorController {
           this._stopOcrLoop()
           this._ocrExecutor.resetFrameCache()
           this._context.state.setResult(null)
+          this._context.state.setGameForeground(false)
         }
       }
     )
@@ -526,7 +541,7 @@ export class AugmentAdvisorController {
     if (this._context.state.activeMode !== 'aram_mayhem') return
     const pending =
       this._freshLogOffers() ??
-      (this._tencentLog.healthy ? this._tencentLog.currentOffers : null)
+      this._tencentLog.currentOffers
     if (!pending?.augmentIds.length) return
     this._logOffers = pending
     void this._publishLogOffers(
@@ -549,25 +564,33 @@ export class AugmentAdvisorController {
 
   private _freshLogOffers(): TencentLogOffers | null {
     if (!this._logOffers) return null
-    // Re-check freshness / health through the source (TTL, fallback after a failure).
+    // Prefer the controller stash: log rotation / identity pause can clear the source's
+    // currentOffers while a still-fresh 693 is waiting for Mayhem mode to engage (game 2+).
+    if (Date.now() - this._logOffers.at > TENCENT_LOG_OFFER_TTL_MS) {
+      this._logOffers = null
+      return null
+    }
     const current = this._tencentLog.currentOffers
-    if (!current) return null
-    if (current === this._logOffers) return current
-    // Same round may be a new object after a soft log restart; compare ids.
     if (
+      current &&
       current.augmentIds.length === this._logOffers.augmentIds.length &&
       current.augmentIds.every((id, index) => id === this._logOffers!.augmentIds[index])
     ) {
       this._logOffers = current
       return current
     }
-    return null
+    return this._logOffers
   }
 
   /** New exact offers (a new round or a reroll) from the Tencent log. */
   private _handleLogOffers(offers: TencentLogOffers | null) {
+    // null = source dropped its current offers (rotation / pause / TTL). Keep a still-fresh
+    // stash so game-2 flush is not wiped by a main.log replace between 693 and mode engage.
+    if (!offers) {
+      return
+    }
     this._logOffers = offers
-    if (!offers || this._context.state.previewActive) return
+    if (this._context.state.previewActive) return
     this._logPickSuppressUntil = 0
     this._publishSeq++
 
@@ -747,15 +770,18 @@ export class AugmentAdvisorController {
       return this._context.gameClient.isGameClientForegroundCached()
     }
 
-    if (this._ocrExecutor.isSupported()) {
-      // While the OCR loop runs, every scan already reports the foreground state.
+    // Only ask the OCR worker when it actually came up. A dead worker (e.g. EncodedCommand
+    // argv overflow) used to return null forever, leaving gameForeground stuck false so the
+    // overlay never auto-showed after the first game cleared it.
+    if (this._ocrExecutor.isSupported() && this._context.state.ocrAvailable) {
       if (this._ocrTimer || this._ocrScanning) {
         return null
       }
       return this._ocrExecutor.isGameForeground()
     }
 
-    // No way to tell on this platform: keep the previous always-allowed behavior.
+    // No reliable probe: allow show when offers exist. The overlay is still click-through and
+    // only useful over the game; hiding forever without a probe was worse (game 2+ blank).
     return true
   }
 

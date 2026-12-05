@@ -6,15 +6,14 @@
     <SetupInAppScope />
 
     <!--
-      Aligned mode: the window covers card-top→plaque-bottom. Status crest is pinned to the top
-      (above the cards); plaques are pinned to the bottom inside the empty description area.
-      `fixed inset-0` fills the BrowserWindow even when Naive UI providers break the h-full chain
-      (that bug previously left plaques stacked under the crest, covering the icons).
+      Aligned mode: window covers card-top → bottom status crest (below cards, above C / reroll).
+      Plaques sit in the empty description area; crest is pinned under the card row.
+      `fixed inset-0` fills the BrowserWindow even when Naive UI providers break the h-full chain.
       No horizontal padding, so a card's `left: anchorX%` maps onto the card band.
     -->
     <div v-if="result && isAlignedMode" class="fixed inset-0">
-      <!-- Top centered Hextech status crest -->
-      <div class="absolute top-1 right-0 left-0 flex justify-center">
+      <!-- Bottom centered Hextech status crest (under cards, above C / reroll) -->
+      <div class="absolute right-0 bottom-0 left-0 flex justify-center pb-0.5">
         <div
           class="hex-status-bar inline-flex items-center gap-2.5 px-5 py-1 text-xs text-slate-100"
           :class="statusBarToneClass(result.rerollAdvice)"
@@ -92,11 +91,11 @@
 
       <!--
         Plaque strip fills the lower card body (AUGMENT_PLAQUE_TOP_Y..BOTTOM_Y ≈ 0.500..0.642).
-        Absolute bottom so it cannot float up over the icons / descriptions.
+        Bottom inset leaves room for the status crest under the cards.
       -->
       <div
-        class="absolute right-0 bottom-0 left-0 overflow-hidden"
-        style="height: 30%; min-height: 110px; max-height: 220px"
+        class="absolute right-0 left-0 overflow-hidden"
+        :style="alignedPlaqueStripStyle"
       >
         <div
           v-for="card in result.offers"
@@ -659,10 +658,22 @@ const gridColsClass = computed(() => {
 
 const alignedCardWidthClass = computed(() => {
   const count = result.value?.offers.length ?? 3
-  // Card body ≈16.9% of the band; plaques fill nearly the full card bottom width.
-  if (count >= 4) return 'w-[16.6%] min-w-40 max-w-80'
-  if (count === 2) return 'w-[16.6%] min-w-44 max-w-80'
-  return 'w-[16.6%] min-w-44 max-w-80'
+  // Flush with the card interior gold frame (2560×1440: inner ≈17.5% of band).
+  // Prior max-w-80 (320px) clamped plaques short of the frame on 1440p+.
+  if (count >= 4) return 'w-[17.2%] min-w-40 max-w-[26rem]'
+  if (count === 2) return 'w-[17.8%] min-w-44 max-w-[28rem]'
+  return 'w-[17.8%] min-w-44 max-w-[28rem]'
+})
+
+/** Plaque strip height + bottom inset for the status crest under the cards. */
+const alignedPlaqueStripStyle = computed(() => {
+  // Crest strip ≈36px; keep plaques ending on AUGMENT_PLAQUE_BOTTOM_Y inside the window.
+  return {
+    bottom: '36px',
+    height: '30%',
+    minHeight: '110px',
+    maxHeight: '220px'
+  }
 })
 
 const alignedCardStyle = (card: AugmentRecommendationCard) => {

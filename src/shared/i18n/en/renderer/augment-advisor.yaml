@@ -15,6 +15,9 @@ augmentAdvisor:
     firstPlace: '1st {{rate}}'
     score: '{{score}} pts'
     rerollUpgrade: '↻ {{rate}} better'
+    pairOwned: 'Synergy {{effect}}'
+    pairsWith: Pairs with
+    recommendedItems: Items
     games_one: '{{count}} game'
     games_other: '{{count}} games'
   pool:

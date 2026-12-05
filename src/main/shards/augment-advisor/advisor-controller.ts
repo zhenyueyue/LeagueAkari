@@ -5,8 +5,11 @@ import {
   type AugmentDetectionSource,
   type AugmentScreenBand,
   type OfferInput,
+  type PairSynergyIndex,
   buildAugmentAdvisorResult,
   buildAugmentCatalog,
+  buildPairSynergyIndex,
+  computeCardPairSynergy,
   countOcrColumns,
   inferPickedAugmentFromCursor,
   matchAugmentOffersFromOcrLines,
@@ -45,6 +48,11 @@ const DATA_LOAD_BUDGET_MS = 3_000
 /** A single card must match at least this well to be accepted when it is the only match. */
 const SINGLE_MATCH_MIN_CONFIDENCE = 0.95
 const TIMED_OUT = Symbol('timed-out')
+/** Max time one evaluation waits for 海斗榜 pair synergy before publishing without it. */
+const PAIR_SYNERGY_BUDGET_MS = 1_500
+/** Normalized names of augments whose card should show the champion's recommended items. */
+const ITEM_AUGMENT_NAMES = new Set(['命运之武器', 'weaponofdestiny'])
+const MAX_RECOMMENDED_ITEMS = 3
 const ARENA_SOURCE_ORDER: readonly ChampionDataSourceId[] = ['opgg']
 
 const SELECTED_AUGMENT_KEYS = [
@@ -136,6 +144,7 @@ export class AugmentAdvisorController {
     captureBand: AugmentScreenBand | null
   } | null = null
 
+  private readonly _pairSynergyCache = new Map<number, Promise<PairSynergyIndex | null>>()
   private readonly _detailsBySourceCache = new Map<string, Promise<ChampionDataDetails | null>>()
   private readonly _overviewBySourceCache = new Map<string, Promise<ChampionDataOverview | null>>()
 
@@ -812,8 +821,17 @@ export class AugmentAdvisorController {
     const catalog = this._buildCatalog()
     const catalogById = Object.fromEntries(catalog.map((entry) => [entry.id, entry]))
 
-    const { details, source, enrichedOffers, overviewAugments } =
+    const { details, source, enrichedOffers, overviewAugments, allDetails } =
       await this._resolveOffersAcrossSources(mode, championId, offers, catalog, catalogById)
+
+    await this._attachPairSynergyAndItems(
+      mode,
+      championId,
+      enrichedOffers,
+      allDetails,
+      catalog,
+      catalogById
+    )
 
     // Record all seen augments (including rerolled, skipped, picked, and current offers + alias IDs)
     // into this match's card tracker so the remaining pool stays accurate across rerolls & rounds.
@@ -861,7 +879,9 @@ export class AugmentAdvisorController {
         score: o.score,
         synergyBonus: o.synergyBonus,
         rerollUpgradeChance: o.rerollUpgradeChance,
-        isGlobalFallback: o.isGlobalFallback
+        isGlobalFallback: o.isGlobalFallback,
+        pairLinks: o.pairLinks,
+        recommendedItemIds: o.recommendedItemIds
       }))
     })
 
@@ -983,6 +1003,104 @@ export class AugmentAdvisorController {
     return [...ids]
   }
 
+  private _loadPairSynergy(championId: number): Promise<PairSynergyIndex | null> {
+    const cached = this._pairSynergyCache.get(championId)
+    if (cached) return cached
+
+    const promise = this._context.championData
+      .loadAugmentPairSynergy(championId)
+      .then((table) => (table?.pairs.length ? buildPairSynergyIndex(table.pairs) : null))
+      .catch((error) => {
+        this._context.logger.warn(
+          `Failed to load 海斗榜 augment pair synergy for ${championId}`,
+          formatError(error)
+        )
+        return null
+      })
+      .then((index) => {
+        if (!index) this._pairSynergyCache.delete(championId)
+        return index
+      })
+
+    this._pairSynergyCache.set(championId, promise)
+    return promise
+  }
+
+  /**
+   * Adds real 海克斯联动 data (海斗榜 per-champion pair synergy) to every offer, scored against the
+   * augments the player already owns, and recommended core items to item-granting augments such as
+   * 命运之武器. Without data nothing is attached and the scorer keeps its previous behavior.
+   */
+  private async _attachPairSynergyAndItems(
+    mode: AugmentAdvisorMode,
+    championId: number | null,
+    offers: OfferInput[],
+    allDetails: ReadonlyArray<{ source: ChampionDataSourceId; details: ChampionDataDetails }>,
+    catalog: readonly AugmentCatalogEntry[],
+    catalogById: Readonly<Record<number, AugmentCatalogEntry>>
+  ) {
+    const pairEnabled =
+      mode === 'aram_mayhem' &&
+      championId !== null &&
+      this._context.championData.state.availability.sources.haidoubang?.enabled !== false
+    const pairIndex = pairEnabled
+      ? await this._withinBudget(
+          this._loadPairSynergy(championId!),
+          Date.now() + PAIR_SYNERGY_BUDGET_MS
+        )
+      : null
+
+    const ownedGroups = this._context.state.selectedAugmentIds.map((id) =>
+      this._collectCandidateIds({ slotIndex: -1, augmentId: id }, catalog, catalogById)
+    )
+
+    const itemSource = allDetails.find((entry) =>
+      entry.details.sections.itemBuilds?.some(
+        (slot) => slot.slot === 'core' && slot.options.length > 0
+      )
+    )
+    const recommendedItemIds: number[] = []
+    for (const slot of itemSource?.details.sections.itemBuilds ?? []) {
+      if (slot.slot !== 'core') continue
+      for (const option of slot.options) {
+        for (const itemId of option.itemIds) {
+          if (recommendedItemIds.length >= MAX_RECOMMENDED_ITEMS) break
+          if (!recommendedItemIds.includes(itemId)) recommendedItemIds.push(itemId)
+        }
+      }
+    }
+
+    for (let i = 0; i < offers.length; i++) {
+      const offer = offers[i]
+      const candidateIds = this._collectCandidateIds(offer, catalog, catalogById)
+
+      if (pairIndex) {
+        const owned = ownedGroups.filter((group) => !group.some((id) => candidateIds.includes(id)))
+        offers[i] = {
+          ...offers[i],
+          pairSynergy: computeCardPairSynergy(pairIndex, candidateIds, owned)
+        }
+      }
+
+      const grantsItem =
+        candidateIds.some((id) =>
+          (catalogById[id]?.names ?? []).some((name) =>
+            ITEM_AUGMENT_NAMES.has(normalizeAugmentText(name))
+          )
+        ) ||
+        (offer.matchedName
+          ? ITEM_AUGMENT_NAMES.has(normalizeAugmentText(offer.matchedName))
+          : false)
+      if (grantsItem && recommendedItemIds.length) {
+        offers[i] = {
+          ...offers[i],
+          recommendedItemIds: [...recommendedItemIds],
+          recommendedItemSource: itemSource?.source ?? null
+        }
+      }
+    }
+  }
+
   private async _withinBudget<T>(promise: Promise<T | null>, deadline: number): Promise<T | null> {
     let timer: ReturnType<typeof setTimeout> | undefined
     const timeout = new Promise<typeof TIMED_OUT>((resolve) => {
@@ -1033,10 +1151,17 @@ export class AugmentAdvisorController {
     source: ChampionDataSourceId | null
     enrichedOffers: OfferInput[]
     overviewAugments: ChampionAugment[]
+    allDetails: Array<{ source: ChampionDataSourceId; details: ChampionDataDetails }>
   }> {
     const sources = this._getOrderedSources(mode)
     if (!sources.length) {
-      return { details: null, source: null, enrichedOffers: [...offers], overviewAugments: [] }
+      return {
+        details: null,
+        source: null,
+        enrichedOffers: [...offers],
+        overviewAugments: [],
+        allDetails: []
+      }
     }
 
     // Champion data may need a network round trip. Never hold the overlay back for longer than the
@@ -1173,11 +1298,22 @@ export class AugmentAdvisorController {
       }
     }
 
+    const allDetails: Array<{ source: ChampionDataSourceId; details: ChampionDataDetails }> = []
+    if (primaryDetails && primarySource) {
+      allDetails.push({ source: primarySource, details: primaryDetails })
+    }
+    for (const [loadedSource, loaded] of loadedDetails) {
+      if (loaded && loadedSource !== primarySource) {
+        allDetails.push({ source: loadedSource, details: loaded })
+      }
+    }
+
     return {
       details: primaryDetails,
       source: primarySource,
       enrichedOffers,
-      overviewAugments
+      overviewAugments,
+      allDetails
     }
   }
 

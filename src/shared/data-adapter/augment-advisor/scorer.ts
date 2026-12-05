@@ -14,6 +14,7 @@ import type {
   AugmentCatalogEntry,
   AugmentDetectionSource,
   AugmentGrade,
+  AugmentPairLink,
   AugmentPoolStats,
   AugmentRecommendationCard,
   AugmentRerollAdvice,
@@ -69,6 +70,10 @@ export interface OfferInput {
   fallbackBaselineWinRate?: number | null
   fallbackBaselinePlacement?: number | null
   isGlobalFallback?: boolean
+  /** Real pair synergy computed by the caller; when set it replaces the keyword heuristic. */
+  pairSynergy?: { links: AugmentPairLink[]; ownedEffect: number | null; bonus: number } | null
+  recommendedItemIds?: number[]
+  recommendedItemSource?: ChampionDataSourceId | null
 }
 
 export interface BuildAugmentAdvisorResultInput {
@@ -488,11 +493,24 @@ export function buildAugmentAdvisorResult(
     const isGlobalFallback = !primaryAugment && Boolean(offer.isGlobalFallback)
     const entry = catalogById[offer.augmentId]
     const tags = extractSynergyTags(entry)
-    const synergy = computeSynergy(
-      tags,
-      selectedAugmentIds.filter((id) => id !== offer.augmentId),
-      catalogById
-    )
+    const pair = offer.pairSynergy ?? null
+    // Prefer measured pair synergy; fall back to the keyword heuristic only without real data.
+    const synergy = pair
+      ? { bonus: pair.bonus, matches: [] as AugmentSynergyMatch[] }
+      : computeSynergy(
+          tags,
+          selectedAugmentIds.filter((id) => id !== offer.augmentId),
+          catalogById
+        )
+    const extras = {
+      ...(pair ? { pairLinks: pair.links, ownedPairEffect: pair.ownedEffect } : {}),
+      ...(offer.recommendedItemIds?.length
+        ? {
+            recommendedItemIds: offer.recommendedItemIds,
+            recommendedItemSource: offer.recommendedItemSource ?? null
+          }
+        : {})
+    }
 
     if (!augment) {
       return {
@@ -520,7 +538,8 @@ export function buildAugmentAdvisorResult(
         synergyBonus: synergy.bonus,
         synergyMatches: synergy.matches,
         tags,
-        rerollUpgradeChance: null
+        rerollUpgradeChance: null,
+        ...extras
       }
     }
 
@@ -532,10 +551,10 @@ export function buildAugmentAdvisorResult(
             placementDelta: null
           }
 
+    // A measured conflict (negative pair bonus) still applies to trap cards; positive bonuses do not.
+    const appliedBonus = base.trap ? Math.min(0, synergy.bonus) : synergy.bonus
     const finalScore =
-      base.score !== null
-        ? Number(clamp(base.score + (base.trap ? 0 : synergy.bonus), 5, 99).toFixed(1))
-        : null
+      base.score !== null ? Number(clamp(base.score + appliedBonus, 5, 99).toFixed(1)) : null
 
     return {
       slotIndex: offer.slotIndex,
@@ -559,10 +578,11 @@ export function buildAugmentAdvisorResult(
       sourceTier: augment.tier,
       sourceRank: augment.rank,
       source: cardSource,
-      synergyBonus: base.trap ? 0 : synergy.bonus,
+      synergyBonus: appliedBonus,
       synergyMatches: base.trap ? [] : synergy.matches,
       tags,
-      rerollUpgradeChance: null
+      rerollUpgradeChance: null,
+      ...extras
     }
   })
 

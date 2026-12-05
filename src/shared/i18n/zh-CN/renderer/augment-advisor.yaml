@@ -15,6 +15,9 @@ augmentAdvisor:
     firstPlace: '吃鸡 {{rate}}'
     score: '{{score}} 分'
     rerollUpgrade: '↻ {{rate}} 变强'
+    pairOwned: '联动 {{effect}}'
+    pairsWith: 可联动
+    recommendedItems: 推荐装
     games_one: '{{count}} 场'
     games_other: '{{count}} 场'
   pool:

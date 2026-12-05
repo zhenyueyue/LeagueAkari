@@ -13,8 +13,36 @@ export interface HaidoubangPatchRecord {
   updatedAt: string | null
 }
 
+export interface HaidoubangDerivedRecord {
+  generation: string
+  id: string
+  kinds: string[]
+}
+
 export interface HaidoubangIndex {
   patches: HaidoubangPatchRecord[]
+  /** Derived snapshots (pair synergy, build orders, ...) keyed by patch. */
+  derived: Record<string, HaidoubangDerivedRecord>
+}
+
+/**
+ * One per-champion augment pair from 海斗榜's 海克斯联动 table. `effect` is the shrunk interaction
+ * effect S = p(AB) - p̂(AB) in win-rate units (actual win rate of taking both, minus the win rate
+ * expected from each augment's own strength); [low, high] is its 90% interval.
+ */
+export interface HaidoubangAugmentPair {
+  augmentA: number
+  augmentB: number
+  effect: number
+  low: number
+  high: number
+}
+
+export interface HaidoubangPairSynergy {
+  patch: string
+  championId: number
+  method: string | null
+  pairs: HaidoubangAugmentPair[]
 }
 
 export interface HaidoubangRateRow {
@@ -89,7 +117,43 @@ export function parseHaidoubangIndex(response: unknown): HaidoubangIndex {
     if (!patch || !generation) return []
     return [{ patch, generation, updatedAt: asText(record?.updatedAt) }]
   })
-  return { patches: [...patches].reverse() }
+  const derived: Record<string, HaidoubangDerivedRecord> = {}
+  for (const [patch, value] of Object.entries(asRecord(asRecord(response)?.derived) ?? {})) {
+    const record = asRecord(value)
+    const generation = record ? asText(record.generation) : null
+    const id = record ? asText(record.id) : null
+    if (!generation || !id) continue
+    derived[patch] = {
+      generation,
+      id,
+      kinds: asArray(record?.kinds).flatMap((kind) => (typeof kind === 'string' ? [kind] : []))
+    }
+  }
+  return { patches: [...patches].reverse(), derived }
+}
+
+/** Parses `pair-synergy/heroes/{championId}.json` (`all` map of "a-b": [effect, low, high, raw]). */
+export function parseHaidoubangPairSynergy(
+  response: unknown,
+  expectedPatch: string,
+  championId: number
+): HaidoubangPairSynergy | null {
+  const record = asRecord(response)
+  const meta = asRecord(record?.meta)
+  if (!record || !meta || asText(meta.patch) !== expectedPatch) return null
+
+  const pairs: HaidoubangAugmentPair[] = []
+  for (const [key, value] of Object.entries(asRecord(record.all) ?? {})) {
+    const match = /^(\d+)-(\d+)$/.exec(key)
+    if (!match || !Array.isArray(value)) continue
+    const effect = asNumber(value[0])
+    const low = asNumber(value[1])
+    const high = asNumber(value[2])
+    if (effect === null || low === null || high === null) continue
+    pairs.push({ augmentA: Number(match[1]), augmentB: Number(match[2]), effect, low, high })
+  }
+
+  return { patch: expectedPatch, championId, method: asText(meta.method), pairs }
 }
 
 export function parseHaidoubangHeroBoard(response: unknown): HaidoubangChampionRow[] {

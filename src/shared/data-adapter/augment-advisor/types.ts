@@ -51,6 +51,15 @@ export interface AugmentSynergyMatch {
   bonus: number
 }
 
+/** A real-data augment pair (海斗榜 海克斯联动) shown on an offered card. */
+export interface AugmentPairLink {
+  withAugmentId: number
+  /** Interaction effect in win-rate units (actual minus expected win rate of taking both). */
+  effect: number
+  /** True when the player already owns `withAugmentId` this game. */
+  owned: boolean
+}
+
 export interface AugmentScreenBand {
   /** Physical screen pixels of the captured horizontal augment band. */
   x: number
@@ -88,6 +97,16 @@ export interface AugmentRecommendationCard {
   tags: AugmentSynergyTag[]
   /** Probability (0..1) that rerolling this specific slot produces a strictly stronger augment. */
   rerollUpgradeChance: number | null
+  /**
+   * Real pair synergy for this champion (海斗榜), owned partners first, then the strongest other
+   * partners. Undefined when no pair data was available (heuristic tags are used then).
+   */
+  pairLinks?: AugmentPairLink[]
+  /** Sum of significant pair effects with owned augments (win-rate units). */
+  ownedPairEffect?: number | null
+  /** Recommended core items for item-granting augments such as 命运之武器. */
+  recommendedItemIds?: number[]
+  recommendedItemSource?: ChampionDataSourceId | null
 }
 
 export interface AugmentAdvisorResult {

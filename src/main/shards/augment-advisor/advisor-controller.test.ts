@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import kiwiNames from '../../../shared/data-adapter/augment-advisor/__fixtures__/kiwi-augment-names.json'
+import pairFixture from '../../../shared/data-adapter/champion-data/__fixtures__/haidoubang-pair-synergy-86.json'
+import { parseHaidoubangPairSynergy } from '../../../shared/data-adapter/champion-data/haidoubang'
 import { AugmentAdvisorController } from './advisor-controller'
 import type { AugmentOcrExecutor, AugmentOcrScanResult } from './ocr-executor'
 import { AugmentAdvisorSettings, AugmentAdvisorState } from './state'
@@ -30,7 +32,7 @@ const OFFER_LINES = [
   { text: '灵巧', centerX: 0.83, centerY: 0.5 }
 ]
 
-function setup(scans: Array<Partial<AugmentOcrScanResult>>) {
+function setup(scans: Array<Partial<AugmentOcrScanResult>>, championData?: unknown) {
   const state = new AugmentAdvisorState()
   const settings = new AugmentAdvisorSettings()
   const calls: Array<{ forceOcr?: boolean; ignoreFrameDiff?: boolean }> = []
@@ -61,14 +63,15 @@ function setup(scans: Array<Partial<AugmentOcrScanResult>>) {
         }))
       }
     },
-    championData: {
+    championData: championData ?? {
       settings: { preferredSource: 'arammeta' },
       state: { availability: { sources: {} } }
     }
   }
 
   const controller = new AugmentAdvisorController(context as never, executor)
-  const run = () => (controller as any)._runOcrScan('aram_mayhem', null, false) as Promise<boolean>
+  const run = (championId: number | null = null) =>
+    (controller as any)._runOcrScan('aram_mayhem', championId, false) as Promise<boolean>
   return { state, calls, run, controller }
 }
 
@@ -144,5 +147,88 @@ describe('AugmentAdvisorController OCR round handling', () => {
     const first = state.result!.offers.map((o) => o.anchorX)
     await run()
     expect(state.result!.offers.map((o) => o.anchorX)).toEqual(first)
+  })
+
+  it('adds real 海斗榜 联动 for owned augments and recommended items on 命运之武器', async () => {
+    const details = {
+      metadata: {
+        source: 'arammeta',
+        mode: 'aram_mayhem',
+        patch: '16.23',
+        dataDate: null,
+        updatedAt: null
+      },
+      championId: 86,
+      summary: {
+        championId: 86,
+        position: 'none',
+        counterChampionIds: [],
+        performance: { winRate: 0.45 }
+      },
+      sections: {
+        augments: [
+          {
+            augmentId: 1029,
+            tier: 1,
+            rank: 1,
+            rankChange: 0,
+            performanceScore: null,
+            popularity: null,
+            bestChampionIds: [],
+            performance: {
+              games: 5000,
+              wins: 2600,
+              winRate: 0.52,
+              pickRate: 0.02,
+              rank: 1,
+              averagePlacement: null,
+              firstPlaceRate: null
+            }
+          }
+        ],
+        itemBuilds: [
+          {
+            slot: 'core',
+            options: [
+              { itemIds: [6631, 3046], performance: {} },
+              { itemIds: [6631, 3031], performance: {} }
+            ]
+          }
+        ]
+      }
+    }
+    const championData = {
+      settings: { preferredSource: 'arammeta' },
+      state: {
+        availability: { sources: { arammeta: { enabled: true }, haidoubang: { enabled: true } } }
+      },
+      loadDetails: vi.fn(async () => ({ status: 'success', data: details })),
+      loadOverview: vi.fn(async () => ({ status: 'error' })),
+      loadAugmentPairSynergy: vi.fn(async () =>
+        parseHaidoubangPairSynergy(pairFixture, '16.23', 86)
+      )
+    }
+    const { state, run } = setup(
+      [
+        {
+          lines: [
+            { text: '虚幻武器', centerX: 0.17, centerY: 0.5 },
+            { text: '命运之武器', centerX: 0.5, centerY: 0.5 },
+            { text: '大力', centerX: 0.83, centerY: 0.5 }
+          ]
+        }
+      ],
+      championData
+    )
+    state.setSelectedAugmentIds([1058])
+    expect(await run(86)).toBe(true)
+
+    const ethereal = state.result!.offers.find((o) => o.augmentId === 1029)!
+    expect(ethereal.pairLinks?.[0]).toMatchObject({ withAugmentId: 1058, owned: true })
+    expect(ethereal.ownedPairEffect).toBeGreaterThan(0.05)
+
+    const destiny = state.result!.offers.find((o) => o.augmentId === 3081)!
+    expect(destiny.recommendedItemIds).toEqual([6631, 3046, 3031])
+    expect(championData.loadAugmentPairSynergy).toHaveBeenCalledWith(86)
   })
 })

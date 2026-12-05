@@ -28,7 +28,7 @@ describe('augment overlay layout', () => {
   it('keeps the plaques (card bottom) clear of the OCR title band', () => {
     const height = 1080
     const bounds = computeAugmentOverlayBounds({ x: 0, y: 0, width: 1920, height })!
-    const plaqueBlockHeight = 116 + 12
+    const plaqueBlockHeight = 136 + 12
     const plaqueTop = bounds.y + bounds.height - plaqueBlockHeight
     const bandBottom = (DEFAULT_AUGMENT_CAPTURE_BAND.y + DEFAULT_AUGMENT_CAPTURE_BAND.h) * height
     expect(plaqueTop).toBeGreaterThan(bandBottom)

@@ -1,11 +1,13 @@
 import {
   type HaidoubangCohort,
   type HaidoubangIndex,
+  type HaidoubangPairSynergy,
   parseHaidoubangAugmentBoard,
   parseHaidoubangBuildOrders,
   parseHaidoubangCohort,
   parseHaidoubangHeroBoard,
-  parseHaidoubangIndex
+  parseHaidoubangIndex,
+  parseHaidoubangPairSynergy
 } from '@shared/data-adapter/champion-data/haidoubang'
 import axios, { type AxiosInstance } from 'axios'
 
@@ -20,6 +22,7 @@ export class HaidoubangHttpApiAxiosHelper {
 
   private _index: Promise<HaidoubangIndex> | null = null
   private readonly _cohorts = new Map<string, Promise<HaidoubangCohort | null>>()
+  private readonly _pairSynergies = new Map<string, Promise<HaidoubangPairSynergy | null>>()
 
   constructor(private readonly _http: AxiosInstance) {}
 
@@ -122,6 +125,40 @@ export class HaidoubangHttpApiAxiosHelper {
       throw error
     })
     this._cohorts.set(key, request)
+    return request
+  }
+
+  /**
+   * Per-champion augment pair synergy (海克斯联动) from the derived snapshot:
+   * `/snapshots/{generation}/derived/{id}/pair-synergy/heroes/{championId}.json`.
+   * Resolves to null when the patch has no pair-synergy snapshot.
+   */
+  async getPairSynergy(
+    patch: string | undefined,
+    championId: number,
+    options: HaidoubangRequestOptions = {}
+  ): Promise<HaidoubangPairSynergy | null> {
+    const index = await this.getIndex(options)
+    const resolved = await this._resolvePatch(patch, options)
+    const derived = index.derived[resolved.patch]
+    if (!derived || !derived.kinds.includes('pair-synergy')) return null
+
+    const key = `${derived.generation}:${derived.id}:${championId}`
+    const cached = this._pairSynergies.get(key)
+    if (cached) return cached
+
+    const request = this._get(
+      `/snapshots/${encodeURIComponent(derived.generation)}/derived/${encodeURIComponent(
+        derived.id
+      )}/pair-synergy/heroes/${championId}.json`,
+      options
+    )
+      .then((data) => parseHaidoubangPairSynergy(data, resolved.patch, championId))
+      .catch((error) => {
+        this._pairSynergies.delete(key)
+        throw error
+      })
+    this._pairSynergies.set(key, request)
     return request
   }
 }

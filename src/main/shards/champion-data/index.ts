@@ -1,4 +1,10 @@
 import { IAkariShardInitDispose, Shard } from '@shared/akari-shard'
+import { AramKitHttpApiAxiosHelper } from '@shared/http-api-axios-helper/aramkit'
+import { ArammetaHttpApiAxiosHelper } from '@shared/http-api-axios-helper/arammeta'
+import { ArammetaFileCache } from '@shared/http-api-axios-helper/arammeta/cache'
+import { HaidoubangHttpApiAxiosHelper } from '@shared/http-api-axios-helper/haidoubang'
+import { OpggHttpApiAxiosHelper } from '@shared/http-api-axios-helper/opgg'
+import { Qq101HttpApiAxiosHelper } from '@shared/http-api-axios-helper/qq101'
 import { championDataAutomationSettingsSchema } from '@shared/shards/champion-data/automation'
 import {
   championDataSourcePreferencesSchema,
@@ -14,16 +20,10 @@ import {
   OPGG_REGIONS,
   OPGG_TIER_FILTERS
 } from '@shared/types/opgg'
-import { AramKitHttpApiAxiosHelper } from '@shared/http-api-axios-helper/aramkit'
-import { ArammetaHttpApiAxiosHelper } from '@shared/http-api-axios-helper/arammeta'
-import { ArammetaFileCache } from '@shared/http-api-axios-helper/arammeta/cache'
-import { HaidoubangHttpApiAxiosHelper } from '@shared/http-api-axios-helper/haidoubang'
-import { OpggHttpApiAxiosHelper } from '@shared/http-api-axios-helper/opgg'
-import { Qq101HttpApiAxiosHelper } from '@shared/http-api-axios-helper/qq101'
-import * as rax from 'retry-axios'
 import { app } from 'electron'
-import path from 'node:path'
 import { makeAutoObservable } from 'mobx'
+import path from 'node:path'
+import * as rax from 'retry-axios'
 import { z } from 'zod'
 
 import { AkariProtocolMain } from '../akari-protocol'
@@ -85,6 +85,7 @@ export class ChampionDataMain implements IAkariShardInitDispose {
   private readonly _sourceLoader: ChampionDataMainSourceLoader
   private readonly _service: ChampionDataServiceController
   private readonly _augmentOffers: MayhemAugmentOfferController
+  private readonly _haidoubangApi: HaidoubangHttpApiAxiosHelper
 
   constructor(
     private readonly _network: NetworkMain,
@@ -183,6 +184,7 @@ export class ChampionDataMain implements IAkariShardInitDispose {
       () => this.settings.arammetaRouteOrder
     )
 
+    this._haidoubangApi = haidoubangApi
     this._sourceLoader = new ChampionDataMainSourceLoader(
       this._logger,
       opggApi,
@@ -267,6 +269,14 @@ export class ChampionDataMain implements IAkariShardInitDispose {
     return this._service.loadDetails(query, championId)
   }
 
+  /**
+   * 海斗榜 per-champion augment pair synergy (海克斯联动) for the latest patch, or null when that
+   * patch has no pair-synergy snapshot.
+   */
+  loadAugmentPairSynergy(championId: number, options: { signal?: AbortSignal } = {}) {
+    return this._haidoubangApi.getPairSynergy(undefined, championId, options)
+  }
+
   private _createHttpClient(defaults: Parameters<NetworkMain['createAxiosClient']>[0] = {}) {
     const http = this._network.createAxiosClient({
       timeout: 8_000,
@@ -278,7 +288,10 @@ export class ChampionDataMain implements IAkariShardInitDispose {
   }
 
   private _watchFeatureGates() {
-    const bind = (gate: string, source: 'opgg' | 'qq101' | 'aramkit' | 'arammeta' | 'haidoubang') => {
+    const bind = (
+      gate: string,
+      source: 'opgg' | 'qq101' | 'aramkit' | 'arammeta' | 'haidoubang'
+    ) => {
       this._mobxUtils.reaction(
         () => this._featureGating.getEvaluation(gate, true),
         (evaluation) => {

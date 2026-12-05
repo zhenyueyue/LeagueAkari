@@ -89,7 +89,7 @@
       </div>
 
       <!-- Per-card chamfered Hextech plaques, hugging the inside bottom of each card -->
-      <div class="relative h-29 w-full">
+      <div class="relative h-34 w-full">
         <div
           v-for="card in result.offers"
           :key="`${card.slotIndex}-${card.augmentId}`"
@@ -126,7 +126,7 @@
           <div class="hex-frame p-[1.5px]" :class="frameGradientClass(card)">
             <!-- Inner deep Hextech panel -->
             <div
-              class="hex-inner relative flex h-23 flex-col justify-between px-3.5 pt-3 pb-2 text-slate-100"
+              class="hex-inner relative flex h-28 flex-col justify-between px-3.5 pt-3 pb-2 text-slate-100"
               :class="innerToneClass(card)"
             >
               <!-- Subtle corner tech accents -->
@@ -225,7 +225,19 @@
                     </div>
 
                     <span
-                      v-if="card.synergyBonus > 0"
+                      v-if="card.ownedPairEffect != null"
+                      class="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold ring-1"
+                      :class="pairBadgeClass(card.ownedPairEffect)"
+                    >
+                      ✦
+                      {{
+                        t('augmentAdvisor.card.pairOwned', {
+                          effect: formatEffect(card.ownedPairEffect)
+                        })
+                      }}
+                    </span>
+                    <span
+                      v-else-if="card.synergyBonus > 0 && card.synergyMatches.length > 0"
                       class="shrink-0 rounded bg-cyan-400/20 px-1.5 py-0.5 text-[10px] leading-none font-bold text-cyan-200 ring-1 ring-cyan-300/40"
                     >
                       ✦ +{{ card.synergyBonus.toFixed(1) }}
@@ -255,6 +267,8 @@
                   {{ t('augmentAdvisor.card.noData') }}
                 </div>
               </div>
+
+              <CardExtrasLine :card="card" />
             </div>
           </div>
         </div>
@@ -483,12 +497,26 @@
                 </span>
               </div>
 
+              <CardExtrasLine class="mt-1.5" :card="card" />
+
               <div
                 class="mt-2 flex items-center justify-between gap-1.5 border-t border-white/10 pt-2"
               >
                 <div class="flex min-w-0 flex-wrap items-center gap-1">
                   <span
-                    v-if="card.synergyBonus > 0"
+                    v-if="card.ownedPairEffect != null"
+                    class="truncate rounded px-1.5 py-0.5 font-mono text-xs font-bold ring-1"
+                    :class="pairBadgeClass(card.ownedPairEffect)"
+                  >
+                    ✦
+                    {{
+                      t('augmentAdvisor.card.pairOwned', {
+                        effect: formatEffect(card.ownedPairEffect)
+                      })
+                    }}
+                  </span>
+                  <span
+                    v-else-if="card.synergyBonus > 0 && card.synergyMatches.length > 0"
                     class="truncate rounded bg-cyan-400/20 px-1.5 py-0.5 text-xs font-bold text-cyan-200"
                   >
                     ✦ +{{ card.synergyBonus.toFixed(1) }}
@@ -566,6 +594,8 @@ import { useTranslation } from 'i18next-vue'
 import { NButton, NTag } from 'naive-ui'
 import { computed } from 'vue'
 
+import CardExtrasLine from './CardExtrasLine.vue'
+
 const { t } = useTranslation()
 const advisor = useInstance(AugmentAdvisorRenderer)
 const advisorStore = useAugmentAdvisorStore()
@@ -613,6 +643,13 @@ const resolveAugmentName = (card: AugmentRecommendationCard) => {
   const display = resources.augments.display(card.augmentId)
   return display?.name || card.matchedName || `#${card.augmentId}`
 }
+
+const formatEffect = (effect: number) => `${effect >= 0 ? '+' : ''}${(effect * 100).toFixed(1)}%`
+
+const pairBadgeClass = (effect: number) =>
+  effect >= 0
+    ? 'bg-amber-400/20 text-amber-200 ring-amber-300/40'
+    : 'bg-rose-500/20 text-rose-200 ring-rose-400/40'
 
 const formatPercent = (rate: number) => `${(rate * 100).toFixed(1)}%`
 

@@ -121,26 +121,28 @@ describe('AugmentAdvisorController OCR round handling', () => {
     expect(state.result?.offers.map((o) => o.augmentId)).toContain(1007)
   })
 
-  it('keeps the overlay through one bad frame and clears it after two misses in a row', async () => {
+  it('hides on OCR miss but keeps offers; re-shows when cards return', async () => {
     const { state, run } = setup([
       { lines: OFFER_LINES },
       { lines: [] },
       { lines: OFFER_LINES },
-      { lines: [] },
       { lines: [] }
     ])
     await run()
     expect(state.result).not.toBeNull()
+    expect(state.selectionUiVisible).toBe(true)
 
-    await run() // one miss: overlay stays
+    await run() // miss → hide picker overlay only
     expect(state.result).not.toBeNull()
-    await run() // recovered
-    expect(state.result).not.toBeNull()
+    expect(state.selectionUiVisible).toBe(false)
 
-    await run() // miss 1
+    await run() // cards back → overlay can show again
     expect(state.result).not.toBeNull()
-    await run() // miss 2
-    expect(state.result).toBeNull()
+    expect(state.selectionUiVisible).toBe(true)
+
+    await run() // hide again; offers still pending (cleared only by pick / game end)
+    expect(state.result).not.toBeNull()
+    expect(state.selectionUiVisible).toBe(false)
   })
 
   it('keeps plaque anchors still when OCR wobbles between frames', async () => {
@@ -378,23 +380,93 @@ describe('AugmentAdvisorController Tencent log source', () => {
     expect(state.selectionUiVisible).toBe(false)
   })
 
-  it('OCR miss clears a log-sourced leftover panel (selection UI gone)', async () => {
-    const { state, controller, emitOffers } = withLog([
-      { lines: [] },
-      { lines: [] }
-    ])
+  it('OCR miss hides picker UI but keeps pending offers (toggle, not pick)', async () => {
+    const { state, controller, emitOffers } = withLog([{ lines: [] }, { lines: [] }])
     state.setGameForeground(true)
     state.setOcrAvailable(true)
     emitOffers([1007, 3081, 2005])
     await flush()
     await flush()
     expect(state.selectionUiVisible).toBe(true)
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
 
-    const cleared = await (controller as any)._runOcrScan('aram_mayhem', null, false)
-    expect(cleared).toBe(false)
-    // One miss is enough for log-sourced results.
+    const hidden = await (controller as any)._runOcrScan('aram_mayhem', null, false)
+    expect(hidden).toBe(false)
+    // Hide only — same offers stay so a re-show can restore the overlay.
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
+    expect(state.selectionUiVisible).toBe(false)
+    expect((controller as any)._logOffers?.augmentIds).toEqual([1007, 3081, 2005])
+  })
+
+  it('OCR seeing cards again after hide re-shows the same pending offers', async () => {
+    const { state, controller, emitOffers, calls } = withLog([
+      { lines: [] },
+      { lines: OFFER_LINES }
+    ])
+    state.setGameForeground(true)
+    state.setOcrAvailable(true)
+    emitOffers([1007, 3081, 2005])
+    await flush()
+    await flush()
+
+    await (controller as any)._runOcrScan('aram_mayhem', null, false)
+    expect(state.selectionUiVisible).toBe(false)
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
+
+    const shown = await (controller as any)._runOcrScan('aram_mayhem', null, false)
+    expect(shown).toBe(true)
+    expect(state.selectionUiVisible).toBe(true)
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
+    // Hunting for re-show must bypass frame-diff so empty→cards is never skipped.
+    expect(calls[1].ignoreFrameDiff).toBe(true)
+  })
+
+  it('694 clears offers; FG rise and empty OCR cannot resurrect them', async () => {
+    const { state, controller, emitOffers, emitPick } = withLog([
+      { lines: [] },
+      { lines: OFFER_LINES }
+    ])
+    state.setGameForeground(true)
+    state.setOcrAvailable(true)
+    emitOffers([1007, 3081, 2005])
+    await flush()
+    await flush()
+    emitPick(1)
     expect(state.result).toBeNull()
     expect(state.selectionUiVisible).toBe(false)
+    expect((controller as any)._logOffers).toBeNull()
+
+    state.setGameForeground(false)
+    state.setGameForeground(true)
+    ;(controller as any)._onGameBecameForeground()
+    await flush()
+    expect(state.result).toBeNull()
+    expect(state.selectionUiVisible).toBe(false)
+
+    // Empty-map / leftover combat OCR must not bring plaques back after a real pick.
+    await (controller as any)._runOcrScan('aram_mayhem', null, false)
+    expect(state.result).toBeNull()
+    expect(state.selectionUiVisible).toBe(false)
+  })
+
+  it('FG rise after in-game hide does not force the overlay back without OCR cards', async () => {
+    const { state, controller, emitOffers } = withLog([{ lines: [] }])
+    state.setGameForeground(true)
+    state.setOcrAvailable(true)
+    emitOffers([1007, 3081, 2005])
+    await flush()
+    await flush()
+    ;(controller as any)._hideSelectionUi('test-toggle')
+    expect(state.selectionUiVisible).toBe(false)
+    expect(state.result?.offers.length).toBe(3)
+
+    state.setGameForeground(false)
+    state.setGameForeground(true)
+    ;(controller as any)._onGameBecameForeground()
+    await flush()
+    // Offers stay pending; UI stays hidden until OCR sees the picker again.
+    expect(state.selectionUiVisible).toBe(false)
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
   })
 
 
@@ -473,16 +545,24 @@ describe('AugmentAdvisorController Tencent log source', () => {
 
   it('does not guess the pick from the cursor while the log is healthy', async () => {
     const { state, run, emitOffers } = withLog([
-      { lines: OFFER_LINES },
       { lines: [], cursorBandX: 0.17, cursorScreenY: 0.5 },
       { lines: [] }
     ])
+    state.setGameForeground(true)
     emitOffers([1007, 3081, 2005])
-    await run()
-    await run()
-    await run()
-    expect(state.result).toBeNull()
+    await flush()
+    await flush()
+    expect(state.selectionUiVisible).toBe(true)
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
+
+    await run() // miss with cursor over a card → hide only, never invent a pick
+    expect(state.selectionUiVisible).toBe(false)
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
     expect(state.selectedAugmentIds).toEqual([])
+
+    await run() // still hidden / pending; still no cursor guess
+    expect(state.selectedAugmentIds).toEqual([])
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
   })
 })
 

@@ -3,7 +3,8 @@ export const CHAMPION_DATA_SOURCE_IDS = [
   'qq101',
   'aramkit',
   'arammeta',
-  'haidoubang'
+  'haidoubang',
+  'hexdata'
 ] as const
 
 export function coerceChampionDataSourceId(value: unknown) {

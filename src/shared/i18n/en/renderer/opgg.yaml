@@ -47,6 +47,7 @@ opgg:
       aramkit: ARAMKit
       arammeta: arammeta
       haidoubang: 海斗榜
+      hexdata: Hexdata
     modes:
       ranked: Ranked Solo/Duo
       flex: Ranked Flex

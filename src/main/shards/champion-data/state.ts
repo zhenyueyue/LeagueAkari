@@ -63,7 +63,8 @@ export class ChampionDataState {
       qq101: { enabled: true },
       aramkit: { enabled: true },
       arammeta: { enabled: true },
-      haidoubang: { enabled: true }
+      haidoubang: { enabled: true },
+      hexdata: { enabled: true }
     }
   }
   lastEffectiveSource: ChampionDataSourceId | null = null

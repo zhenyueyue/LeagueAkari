@@ -13,7 +13,14 @@ export function isChampionDataSourceAllowed(evaluation: FeatureGateEvaluationRes
 
 export function createChampionDataSourcePreferences(): ChampionDataSourcePreferences {
   return {
-    enabled: { opgg: true, qq101: true, aramkit: true, arammeta: true, haidoubang: true },
+    enabled: {
+      opgg: true,
+      qq101: true,
+      aramkit: true,
+      arammeta: true,
+      haidoubang: true,
+      hexdata: true
+    },
     defaultSource: 'opgg'
   }
 }
@@ -24,7 +31,8 @@ export const championDataSourcePreferencesSchema = z.object({
     qq101: z.boolean(),
     aramkit: z.boolean().default(true),
     arammeta: z.boolean().default(true),
-    haidoubang: z.boolean().default(true)
+    haidoubang: z.boolean().default(true),
+    hexdata: z.boolean().default(true)
   }),
   defaultSource: z.enum(CHAMPION_DATA_SOURCE_ORDER).nullable()
 })

@@ -53,7 +53,8 @@ export const useChampionDataStore = defineStore('shard:champion-data-renderer', 
       qq101: { enabled: true },
       aramkit: { enabled: true },
       arammeta: { enabled: true },
-      haidoubang: { enabled: true }
+      haidoubang: { enabled: true },
+      hexdata: { enabled: true }
     }
   })
   const mayhemAugmentOffers = shallowRef<MayhemAugmentOffers | null>(null)

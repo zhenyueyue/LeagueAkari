@@ -3,6 +3,7 @@ import { AramKitHttpApiAxiosHelper } from '@shared/http-api-axios-helper/aramkit
 import { ArammetaHttpApiAxiosHelper } from '@shared/http-api-axios-helper/arammeta'
 import { ArammetaFileCache } from '@shared/http-api-axios-helper/arammeta/cache'
 import { HaidoubangHttpApiAxiosHelper } from '@shared/http-api-axios-helper/haidoubang'
+import { HexdataHttpApiAxiosHelper } from '@shared/http-api-axios-helper/hexdata'
 import { OpggHttpApiAxiosHelper } from '@shared/http-api-axios-helper/opgg'
 import { Qq101HttpApiAxiosHelper } from '@shared/http-api-axios-helper/qq101'
 import { championDataAutomationSettingsSchema } from '@shared/shards/champion-data/automation'
@@ -41,6 +42,7 @@ import {
   CHAMPION_DATA_ARAMKIT_FEATURE_GATE,
   CHAMPION_DATA_ARAMMETA_FEATURE_GATE,
   CHAMPION_DATA_HAIDOUBANG_FEATURE_GATE,
+  CHAMPION_DATA_HEXDATA_FEATURE_GATE,
   CHAMPION_DATA_MAIN_NAMESPACE,
   CHAMPION_DATA_OPGG_FEATURE_GATE,
   CHAMPION_DATA_OPGG_NAMESPACE,
@@ -178,6 +180,16 @@ export class ChampionDataMain implements IAkariShardInitDispose {
         }
       })
     )
+    const hexdataApi = new HexdataHttpApiAxiosHelper(
+      this._createHttpClient({
+        timeout: 15_000,
+        headers: {
+          Accept: 'text/html,application/json;q=0.9,*/*;q=0.8',
+          Referer: 'https://hexdata.com.cn/',
+          'User-Agent': 'LeagueAkari'
+        }
+      })
+    )
     const arammetaApi = new ArammetaHttpApiAxiosHelper(
       { direct: arammetaDirectClient, proxy: arammetaProxyClient },
       new ArammetaFileCache(path.join(app.getPath('userData'), 'champion-data', 'arammeta')),
@@ -191,7 +203,8 @@ export class ChampionDataMain implements IAkariShardInitDispose {
       qq101Api,
       aramkitApi,
       arammetaApi,
-      haidoubangApi
+      haidoubangApi,
+      hexdataApi
     )
 
     this._context = {
@@ -290,7 +303,7 @@ export class ChampionDataMain implements IAkariShardInitDispose {
   private _watchFeatureGates() {
     const bind = (
       gate: string,
-      source: 'opgg' | 'qq101' | 'aramkit' | 'arammeta' | 'haidoubang'
+      source: 'opgg' | 'qq101' | 'aramkit' | 'arammeta' | 'haidoubang' | 'hexdata'
     ) => {
       this._mobxUtils.reaction(
         () => this._featureGating.getEvaluation(gate, true),
@@ -315,5 +328,6 @@ export class ChampionDataMain implements IAkariShardInitDispose {
     bind(CHAMPION_DATA_ARAMKIT_FEATURE_GATE, 'aramkit')
     bind(CHAMPION_DATA_ARAMMETA_FEATURE_GATE, 'arammeta')
     bind(CHAMPION_DATA_HAIDOUBANG_FEATURE_GATE, 'haidoubang')
+    bind(CHAMPION_DATA_HEXDATA_FEATURE_GATE, 'hexdata')
   }
 }

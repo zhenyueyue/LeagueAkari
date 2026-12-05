@@ -92,21 +92,37 @@
           </div>
         </div>
 
-        <!-- 堆叠的艺术 -->
-        <OpggChampionBalance />
-        <OpggChampionCounters />
-        <OpggChampionKiwiAugments />
-        <OpggChampionSpells />
-        <OpggChampionRunes />
-        <OpggChampionSynergies />
-        <OpggChampionAugments />
-        <OpggChampionSkills />
-        <OpggChampionImportItemSet />
-        <OpggChampionStarterItems />
-        <OpggChampionBoots />
-        <OpggChampionPrismItems />
-        <OpggChampionCoreItems />
-        <OpggChampionLastItems />
+        <!--
+          Mayhem order matches OP.GG / 101: augments, then spells / skills / items.
+          Empty widgets still self-hide. Non-Mayhem keeps the broader OP.GG stack.
+        -->
+        <template v-if="mode === 'aram_mayhem'">
+          <OpggChampionKiwiAugments />
+          <OpggChampionSpells />
+          <OpggChampionSkills />
+          <OpggChampionImportItemSet />
+          <OpggChampionStarterItems />
+          <OpggChampionBoots />
+          <OpggChampionCoreItems />
+          <OpggChampionLastItems />
+          <OpggChampionSynergies />
+        </template>
+        <template v-else>
+          <OpggChampionBalance />
+          <OpggChampionCounters />
+          <OpggChampionKiwiAugments />
+          <OpggChampionSpells />
+          <OpggChampionRunes />
+          <OpggChampionSynergies />
+          <OpggChampionAugments />
+          <OpggChampionSkills />
+          <OpggChampionImportItemSet />
+          <OpggChampionStarterItems />
+          <OpggChampionBoots />
+          <OpggChampionPrismItems />
+          <OpggChampionCoreItems />
+          <OpggChampionLastItems />
+        </template>
 
         <div v-if="isEmpty">
           <div
@@ -145,7 +161,7 @@ import OpggChampionSpells from './widgets/OpggChampionSpells.vue'
 import OpggChampionStarterItems from './widgets/OpggChampionStarterItems.vue'
 import OpggChampionSynergies from './widgets/OpggChampionSynergies.vue'
 
-const { champion, position, kiwiAugments, cancel, isLoading } = useOpgg()
+const { champion, position, mode, kiwiAugments, cancel, isLoading } = useOpgg()
 
 const { t } = useTranslation()
 

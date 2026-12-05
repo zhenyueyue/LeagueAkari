@@ -11,8 +11,12 @@ import {
   adaptArammetaOverview,
   adaptHaidoubangDetails,
   adaptHaidoubangOverview,
+  adaptHexdataDetails,
+  adaptHexdataOverview,
   adaptOpggMayhemDetails,
   adaptOpggMayhemOverview,
+  buildMayhemAramFallback,
+  mergeMayhemAramFallback,
   adaptQq101ClassicOverview,
   adaptQq101MayhemDetails,
   adaptQq101MayhemOverview,
@@ -45,6 +49,7 @@ import type {
 } from '@shared/http-api-axios-helper/aramkit'
 import type { ArammetaHttpApiAxiosHelper } from '@shared/http-api-axios-helper/arammeta'
 import type { HaidoubangHttpApiAxiosHelper } from '@shared/http-api-axios-helper/haidoubang'
+import type { HexdataHttpApiAxiosHelper } from '@shared/http-api-axios-helper/hexdata'
 import type { OpggHttpApiAxiosHelper } from '@shared/http-api-axios-helper/opgg'
 import type { Qq101HttpApiAxiosHelper, Qq101RiftQuery } from '@shared/http-api-axios-helper/qq101'
 import type { OpggChampionApiMode, OpggRegion } from '@shared/types/opgg'
@@ -73,7 +78,8 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
     private readonly _qq101Api: Qq101HttpApiAxiosHelper,
     private readonly _aramkitApi: AramKitHttpApiAxiosHelper,
     private readonly _arammetaApi: ArammetaHttpApiAxiosHelper,
-    private readonly _haidoubangApi: HaidoubangHttpApiAxiosHelper
+    private readonly _haidoubangApi: HaidoubangHttpApiAxiosHelper,
+    private readonly _hexdataApi: HexdataHttpApiAxiosHelper
   ) {}
 
   private async _qq101Patches(options: ChampionDataLoadOptions) {
@@ -125,6 +131,8 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
         return []
       case 'haidoubang':
         return (await this._haidoubangApi.getIndex(options)).patches.map((patch) => patch.patch)
+      case 'hexdata':
+        return []
     }
   }
 
@@ -144,6 +152,8 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
         return this._loadArammetaOverview(query, options)
       case 'haidoubang':
         return this._loadHaidoubangOverview(query, options)
+      case 'hexdata':
+        return this._loadHexdataOverview(query, options)
     }
   }
 
@@ -164,6 +174,8 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
         return this._loadArammetaDetails(query, championId, options)
       case 'haidoubang':
         return this._loadHaidoubangDetails(query, championId, options)
+      case 'hexdata':
+        return this._loadHexdataDetails(query, championId, options)
     }
   }
 
@@ -201,7 +213,12 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
       championId,
       options
     )
-    return result ? adaptAramKitDetails(result.detail, result.version, result.dataDate) : null
+    if (!result) return null
+    return this._withMayhemAramFallback(
+      adaptAramKitDetails(result.detail, result.version, result.dataDate),
+      championId,
+      options
+    )
   }
 
   private _arammetaOptions(query: ChampionDataQuery, options: ChampionDataLoadOptions) {
@@ -223,7 +240,12 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
       this._arammetaApi.getTierList(request),
       this._arammetaApi.getChampionDetail(championId, request)
     ])
-    return detail ? adaptArammetaDetails(detail, tierList.patch) : null
+    if (!detail) return null
+    return this._withMayhemAramFallback(
+      adaptArammetaDetails(detail, tierList.patch),
+      championId,
+      options
+    )
   }
 
   private async _loadHaidoubangOverview(
@@ -242,7 +264,11 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
     if (!cohort) return null
     const index = await this._haidoubangApi.getIndex(options)
     const patch = index.patches.find((item) => item.patch === query.patch) ?? index.patches[0]
-    return adaptHaidoubangDetails(cohort, patch.patch, patch.updatedAt)
+    return this._withMayhemAramFallback(
+      adaptHaidoubangDetails(cohort, patch.patch, patch.updatedAt),
+      championId,
+      options
+    )
   }
 
   private async _loadOpggOverview(
@@ -268,7 +294,12 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
         this._opggApi.getAramMayhemChampionAugments(championId, options)
       ])
       const tierItem = tiers.data.data.find((item) => item.champion_id === championId)
-      return tierItem ? adaptOpggMayhemDetails(tierItem, augments.data, { dataDate: null }) : null
+      if (!tierItem) return null
+      return this._withMayhemAramFallback(
+        adaptOpggMayhemDetails(tierItem, augments.data, { dataDate: null }),
+        championId,
+        options
+      )
     }
 
     throw new Error('OP.GG non-mayhem details are served by the secondary-window protocol')
@@ -441,7 +472,75 @@ export class ChampionDataMainSourceLoader implements ChampionDataSourceLoader {
     return adaptQq101RankedDetails(input)
   }
 
-  private _logPartialFailure(label: string, result: PromiseSettledResult<unknown>) {
+  /**
+   * Same documented fallback OP.GG uses for Mayhem: fill missing spells / skills / items from
+   * ARAM Emerald+. Source-native sections always win.
+   */
+  private async _loadMayhemAramFallback(
+    championId: number,
+    options: ChampionDataLoadOptions
+  ) {
+    try {
+      const response = await this._opggApi.getAramChampion('global', championId, {
+        tier: 'emerald_plus',
+        signal: options.signal
+      })
+      return buildMayhemAramFallback(response.data.data)
+    } catch (error) {
+      if (options.signal?.aborted) throw error
+      this._logger.warn(
+        `Failed to load OP.GG ARAM Emerald+ fallback for Mayhem champion ${championId}`,
+        formatError(error)
+      )
+      return null
+    }
+  }
+
+  private async _withMayhemAramFallback(
+    details: ChampionDataDetails,
+    championId: number,
+    options: ChampionDataLoadOptions
+  ) {
+    const needsFallback =
+      !(details.sections.summonerSpells && details.sections.summonerSpells.length) ||
+      !(details.sections.abilityBuilds && details.sections.abilityBuilds.length) ||
+      !(details.sections.itemBuilds && details.sections.itemBuilds.some((slot) => slot.slot === 'starting')) ||
+      !(details.sections.itemBuilds && details.sections.itemBuilds.some((slot) => slot.slot === 'core'))
+
+    if (!needsFallback) return details
+    return mergeMayhemAramFallback(details, await this._loadMayhemAramFallback(championId, options))
+  }
+
+  private async _loadHexdataOverview(
+    _query: ChampionDataQuery,
+    options: ChampionDataLoadOptions
+  ): Promise<ChampionDataOverview> {
+    const [meta, champions, augments] = await Promise.all([
+      this._hexdataApi.getMeta(options),
+      this._hexdataApi.getHeroes(options),
+      this._hexdataApi.getAugments(options).catch((error) => {
+        if (options.signal?.aborted) throw error
+        this._logger.warn('Hexdata augments failed; continuing without them', formatError(error))
+        return []
+      })
+    ])
+    return adaptHexdataOverview({ meta, champions, augments })
+  }
+
+  private async _loadHexdataDetails(
+    _query: ChampionDataQuery,
+    championId: number,
+    options: ChampionDataLoadOptions
+  ) {
+    const [meta, detail] = await Promise.all([
+      this._hexdataApi.getMeta(options),
+      this._hexdataApi.getChampionDetail(championId, options)
+    ])
+    if (!detail) return null
+    return this._withMayhemAramFallback(adaptHexdataDetails(detail, meta), championId, options)
+  }
+
+    private _logPartialFailure(label: string, result: PromiseSettledResult<unknown>) {
     if (result.status === 'rejected') {
       this._logger.warn(`${label} failed; continuing with partial data`, formatError(result.reason))
     }

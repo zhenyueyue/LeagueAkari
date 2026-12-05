@@ -10,13 +10,15 @@ export const CHAMPION_DATA_QQ101_FEATURE_GATE = 'champion-data.qq101'
 export const CHAMPION_DATA_ARAMKIT_FEATURE_GATE = 'champion-data.aramkit'
 export const CHAMPION_DATA_ARAMMETA_FEATURE_GATE = 'champion-data.arammeta'
 export const CHAMPION_DATA_HAIDOUBANG_FEATURE_GATE = 'champion-data.haidoubang'
+export const CHAMPION_DATA_HEXDATA_FEATURE_GATE = 'champion-data.hexdata'
 
 export const CHAMPION_DATA_SOURCE_ORDER = [
   'opgg',
   'qq101',
   'aramkit',
   'arammeta',
-  'haidoubang'
+  'haidoubang',
+  'hexdata'
 ] as const
 
 export type ChampionDataSourceId = (typeof CHAMPION_DATA_SOURCE_ORDER)[number]

@@ -30,11 +30,11 @@ function setupSources(preferences = createChampionDataSourcePreferences()) {
 describe('champion data source selection', () => {
   it('uses the effective default on startup and reopen without saving manual navigation', () => {
     const { sources, store, windowStore } = setupSources({
-      enabled: { opgg: true, qq101: true, aramkit: false, arammeta: false, haidoubang: false },
+      enabled: { opgg: true, qq101: true, aramkit: false, arammeta: false, haidoubang: false, hexdata: false },
       defaultSource: 'qq101'
     })
 
-    expect(sources.sources.value.map((source) => source.id)).toEqual(['opgg', 'qq101', 'aramkit', 'arammeta', 'haidoubang'])
+    expect(sources.sources.value.map((source) => source.id)).toEqual(['opgg', 'qq101', 'aramkit', 'arammeta', 'haidoubang', 'hexdata'])
     expect(sources.activeSource.value).toBe('qq101')
 
     windowStore.show = true
@@ -56,7 +56,7 @@ describe('champion data source selection', () => {
 
   it('keeps user-disabled sources visible and falls back without overwriting the preferred source', () => {
     const { sources, store } = setupSources({
-      enabled: { opgg: false, qq101: true, aramkit: false, arammeta: false, haidoubang: false },
+      enabled: { opgg: false, qq101: true, aramkit: false, arammeta: false, haidoubang: false, hexdata: false },
       defaultSource: 'opgg'
     })
 
@@ -65,7 +65,8 @@ describe('champion data source selection', () => {
       { id: 'opgg', enabled: false },
       { id: 'aramkit', enabled: false },
       { id: 'arammeta', enabled: false },
-      { id: 'haidoubang', enabled: false }
+      { id: 'haidoubang', enabled: false },
+      { id: 'hexdata', enabled: false }
     ])
     expect(store.sourceStates.opgg).toEqual({ visible: true, enabled: false, canRequest: false })
     expect(store.effectiveDefaultSource).toBe('qq101')
@@ -77,10 +78,10 @@ describe('champion data source selection', () => {
 
     store.settings.sourcePreferences = {
       ...store.settings.sourcePreferences,
-      enabled: { opgg: false, qq101: false, aramkit: false, arammeta: false, haidoubang: false }
+      enabled: { opgg: false, qq101: false, aramkit: false, arammeta: false, haidoubang: false, hexdata: false }
     }
 
-    expect(sources.sources.value).toHaveLength(5)
+    expect(sources.sources.value).toHaveLength(6)
     expect(sources.activeSource.value).toBeNull()
     expect(store.effectiveDefaultSource).toBeNull()
   })
@@ -95,21 +96,23 @@ describe('champion data source selection', () => {
       { id: 'qq101', enabled: true },
       { id: 'aramkit', enabled: true },
       { id: 'arammeta', enabled: true },
-      { id: 'haidoubang', enabled: true }
+      { id: 'haidoubang', enabled: true },
+      { id: 'hexdata', enabled: true }
     ])
-    expect(store.visibleSources).toEqual(['qq101', 'aramkit', 'arammeta', 'haidoubang'])
-    expect(store.requestableSources).toEqual(['qq101', 'aramkit', 'arammeta', 'haidoubang'])
+    expect(store.visibleSources).toEqual(['qq101', 'aramkit', 'arammeta', 'haidoubang', 'hexdata'])
+    expect(store.requestableSources).toEqual(['qq101', 'aramkit', 'arammeta', 'haidoubang', 'hexdata'])
     expect(store.sourceStates.opgg).toEqual({ visible: false, enabled: true, canRequest: false })
     expect(sources.activeSource.value).toBe('qq101')
     expect(store.effectiveDefaultSource).toBe('qq101')
 
     store.qq101.enabled = false
 
-    expect(store.visibleSources).toEqual(['aramkit', 'arammeta', 'haidoubang'])
+    expect(store.visibleSources).toEqual(['aramkit', 'arammeta', 'haidoubang', 'hexdata'])
     expect(sources.sources.value).toEqual([
       { id: 'aramkit', enabled: true },
       { id: 'arammeta', enabled: true },
-      { id: 'haidoubang', enabled: true }
+      { id: 'haidoubang', enabled: true },
+      { id: 'hexdata', enabled: true }
     ])
     expect(sources.activeSource.value).toBe('aramkit')
     expect(store.effectiveDefaultSource).toBe('aramkit')
@@ -124,7 +127,7 @@ describe('champion data source selection', () => {
 
   it('does not enable a user-disabled fallback when the preferred source is hidden', () => {
     const { sources, store } = setupSources({
-      enabled: { opgg: true, qq101: false, aramkit: false, arammeta: false, haidoubang: false },
+      enabled: { opgg: true, qq101: false, aramkit: false, arammeta: false, haidoubang: false, hexdata: false },
       defaultSource: 'opgg'
     })
 
@@ -134,7 +137,8 @@ describe('champion data source selection', () => {
       { id: 'qq101', enabled: false },
       { id: 'aramkit', enabled: false },
       { id: 'arammeta', enabled: false },
-      { id: 'haidoubang', enabled: false }
+      { id: 'haidoubang', enabled: false },
+      { id: 'hexdata', enabled: false }
     ])
     expect(sources.activeSource.value).toBeNull()
     expect(store.effectiveDefaultSource).toBeNull()

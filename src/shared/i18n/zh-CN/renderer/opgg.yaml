@@ -101,7 +101,10 @@ opgg:
     settings:
       button: 设置
   mayhemAugmentOffers:
-    title: 海克斯选择
+    title: 当前已选海克斯
+    picked: 本局已选中的海克斯（腾讯日志 / 顾问记录 / 手动标记）。
+    empty: 本局还没有已选海克斯。
+    emptyHint: 选完一张后会出现在这里。
     offered: 下面是当前提供的海克斯。
     recommendations: 对局数据里没有这四张候选卡。下面是当前数据源里这个英雄较优的海克斯。
     winRate: 胜率 {{rate}}
@@ -206,8 +209,8 @@ opgg:
         saveFailed: 保存数据源设置失败，请重试
       temporarilyUnavailable: 暂不可用
       mayhemAugmentHint:
-        label: 海克斯选择提示
-        description: 进入海克斯大乱斗的选择界面时自动弹出，选完后隐藏。默认开启。窗口置顶时可以盖住无边框全屏；独占全屏仍会挡住它。
+        label: 当前已选海克斯
+        description: 在副窗口顶部显示本局已选海克斯（来自腾讯日志 / 顾问记录 / 手动标记）。不再用推荐列表顶替，也不会再为此强制弹出窗口。
       flashPosition:
         label: 闪现位置偏好
         options:

@@ -42,7 +42,7 @@
           >
             <div class="flex flex-wrap justify-end gap-x-4 gap-y-1">
               <NCheckbox
-                v-for="stage in SECONDARY_WINDOW_AUTO_SHOW_STAGES"
+                v-for="stage in AUTO_SHOW_STAGE_OPTIONS"
                 :key="stage"
                 :value="stage"
               >
@@ -461,6 +461,11 @@ import {
 } from '@renderer-shared/shards/window-manager/store'
 import { Window24Filled as Window24FilledIcon } from '@vicons/fluent'
 import { SECONDARY_WINDOW_AUTO_SHOW_STAGES } from '@shared/shards/window-manager'
+
+/** in-game auto-show is retired: entering a match no longer force-opens the secondary window. */
+const AUTO_SHOW_STAGE_OPTIONS = SECONDARY_WINDOW_AUTO_SHOW_STAGES.filter(
+  (stage) => stage !== 'in-game'
+)
 import { TranslationComponent, useTranslation } from 'i18next-vue'
 import {
   NButton,
@@ -489,7 +494,7 @@ const aa = useInstance(AugmentAdvisorRenderer)
 
 const setAutoShowStages = (values: (string | number)[]) => {
   return wm.secondaryWindow.setAutoShowStages(
-    SECONDARY_WINDOW_AUTO_SHOW_STAGES.filter((stage) => values.includes(stage))
+    AUTO_SHOW_STAGE_OPTIONS.filter((stage) => values.includes(stage))
   )
 }
 </script>

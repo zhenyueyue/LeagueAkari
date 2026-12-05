@@ -101,7 +101,10 @@ opgg:
     settings:
       button: Settings
   mayhemAugmentOffers:
-    title: Hex selection
+    title: Picked hexes
+    picked: Hexes already picked this game (Tencent log / advisor / manual toggles).
+    empty: No hexes picked yet this game.
+    emptyHint: They will show up here after you pick one.
     offered: These are the augments currently offered.
     recommendations: The live client does not list the four cards. These are this champion's best augments from the selected source.
     winRate: 'Win rate {{rate}}'
@@ -206,8 +209,8 @@ opgg:
         saveFailed: Failed to save data source settings. Please try again.
       temporarilyUnavailable: Temporarily unavailable
       mayhemAugmentHint:
-        label: Mayhem pick hint
-        description: Show a pick hint when an ARAM Mayhem augment choice starts, then hide it. On by default. A pinned window can sit over borderless fullscreen; exclusive fullscreen still covers it.
+        label: Picked hexes
+        description: Show already-picked hexes at the top of the secondary window (Tencent log / advisor / manual toggles). No longer substitutes a recommendation list, and no longer force-opens the window for it.
       flashPosition:
         label: Flash Position Preference
         options:

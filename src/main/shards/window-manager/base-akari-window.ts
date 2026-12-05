@@ -278,9 +278,9 @@ export abstract class BaseAkariWindow<
     )
 
     this._context.mobxUtils.reaction(
-      () => this.settings.pinned,
-      (pinned) => {
-        this._window?.setAlwaysOnTop(pinned, 'screen-saver')
+      () => this._shouldBeAlwaysOnTop(),
+      (onTop) => {
+        this._window?.setAlwaysOnTop(onTop, 'screen-saver')
       },
       { fireImmediately: true }
     )
@@ -373,7 +373,7 @@ export abstract class BaseAkariWindow<
 
     this._window.setContentProtection(this._windowManager.settings.contentProtection)
     this._window.setOpacity(this.settings.opacity)
-    this._window.setAlwaysOnTop(this.settings.pinned, 'screen-saver')
+    this._window.setAlwaysOnTop(this._shouldBeAlwaysOnTop(), 'screen-saver')
 
     runInAction(() => (this.state.focus = this._window!.isFocused() ? 'focused' : 'blurred'))
 
@@ -675,6 +675,11 @@ export abstract class BaseAkariWindow<
     runInAction(() => {
       this.settings.opacity = opacity
     })
+  }
+
+  /** Windows that should drop always-on-top while the game is in front can override this. */
+  protected _shouldBeAlwaysOnTop() {
+    return this.settings.pinned
   }
 
   setPinned(pinned: boolean) {

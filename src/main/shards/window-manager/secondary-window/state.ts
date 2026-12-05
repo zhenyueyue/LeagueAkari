@@ -4,7 +4,11 @@ import { makeAutoObservable, observableRef } from 'mobx'
 
 export class SecondaryWindowSettings {
   enabled: boolean = true
-  autoShowStages = [...SECONDARY_WINDOW_AUTO_SHOW_STAGES]
+  /** Lobby / champ-select only. Entering a game never force-opens the window. */
+  autoShowStages: Array<(typeof SECONDARY_WINDOW_AUTO_SHOW_STAGES)[number]> = [
+    'lobby',
+    'champ-select'
+  ]
   opacity: number = 1
   pinned: boolean = true
   showShortcut: string | null = null
@@ -40,6 +44,9 @@ export class SecondaryWindowState {
 
   focus: 'focused' | 'blurred' = 'focused'
 
+  /** League game client is the foreground window (Windows). Used to drop always-on-top in-game. */
+  gameForeground: boolean = false
+
   /**
    * 对应 Electron 的 ready 事件
    */
@@ -55,6 +62,10 @@ export class SecondaryWindowState {
 
   setFocus(focus: 'focused' | 'blurred') {
     this.focus = focus
+  }
+
+  setGameForeground(gameForeground: boolean) {
+    this.gameForeground = gameForeground
   }
 
   setReady(ready: boolean) {

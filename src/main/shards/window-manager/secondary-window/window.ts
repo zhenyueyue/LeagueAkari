@@ -1,4 +1,3 @@
-import { GameClientMain } from '@main/shards/game-client'
 import icon from '@resources/LA_ICON.ico?asset&asarUnpack'
 import {
   SECONDARY_WINDOW_AUTO_SHOW_STAGES,
@@ -13,6 +12,10 @@ import type { WindowManagerMainContext } from '../context'
 import { repositionToAlignLeagueClientUx } from '../window-position-service'
 import { SecondaryWindowSettings, SecondaryWindowState } from './state'
 
+const FOREGROUND_POLL_INTERVAL_MS = 500
+/** Auto-show never fires for in-game; the user opens the window themselves after a match starts. */
+const AUTO_SHOW_STAGES = ['lobby', 'champ-select'] as const satisfies readonly SecondaryWindowAutoShowStage[]
+
 export class AkariSecondaryWindow extends BaseAkariWindow<
   SecondaryWindowState,
   SecondaryWindowSettings
@@ -26,6 +29,8 @@ export class AkariSecondaryWindow extends BaseAkariWindow<
   static readonly MIN_HEIGHT = 530
 
   public shortcutTargetId: string
+  private _foregroundTimer: ReturnType<typeof setInterval> | null = null
+  private _checkingForeground = false
 
   constructor(_context: WindowManagerMainContext) {
     const state = new SecondaryWindowState()
@@ -92,7 +97,9 @@ export class AkariSecondaryWindow extends BaseAkariWindow<
         }
 
         const stage = currentStage.get()
-        return stage && this.settings.autoShowStages.includes(stage) ? stage : null
+        if (!stage || stage === 'in-game') return null
+        if (!(AUTO_SHOW_STAGES as readonly string[]).includes(stage)) return null
+        return this.settings.autoShowStages.includes(stage) ? stage : null
       },
       (stage) => {
         if (stage) {
@@ -135,10 +142,6 @@ export class AkariSecondaryWindow extends BaseAkariWindow<
               shortcut,
               'normal',
               async () => {
-                if (!this.state.show && (await GameClientMain.isGameClientForeground())) {
-                  this.setPinned(true)
-                }
-
                 if (this.state.show) {
                   this.hide()
                 } else {
@@ -159,10 +162,52 @@ export class AkariSecondaryWindow extends BaseAkariWindow<
     )
   }
 
+  protected override _shouldBeAlwaysOnTop() {
+    // Pin on the desktop / other apps; drop always-on-top while the game covers the screen.
+    return this.settings.pinned && !this.state.gameForeground
+  }
+
+  private _startGameForegroundPolling() {
+    if (this._foregroundTimer) return
+    this._foregroundTimer = setInterval(
+      () => void this._refreshGameForeground(),
+      FOREGROUND_POLL_INTERVAL_MS
+    )
+    void this._refreshGameForeground()
+  }
+
+  private _stopGameForegroundPolling() {
+    if (this._foregroundTimer) {
+      clearInterval(this._foregroundTimer)
+      this._foregroundTimer = null
+    }
+  }
+
+  private async _refreshGameForeground() {
+    if (this._checkingForeground) return
+    this._checkingForeground = true
+    try {
+      const foreground = await this._context.gameClient.isGameClientForegroundCached()
+      if (foreground !== this.state.gameForeground) {
+        this.state.setGameForeground(foreground)
+      }
+    } catch (error) {
+      this._logger.warn(`Failed to check game foreground for secondary window: ${String(error)}`)
+    } finally {
+      this._checkingForeground = false
+    }
+  }
+
   override async onInit() {
     await super.onInit()
 
     this._watchSecondaryWindow()
+    this._startGameForegroundPolling()
+  }
+
+  override async onDispose() {
+    this._stopGameForegroundPolling()
+    await super.onDispose()
   }
 
   protected override getSettingPropKeys() {

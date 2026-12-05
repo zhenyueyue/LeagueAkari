@@ -291,10 +291,10 @@ settings:
         descriptionWithIcon: 可通过标题栏右侧的快捷图标 ({icon})，或托盘区右键菜单中的“副窗口”打开
       autoShowStages:
         label: 自动显示时机
-        description: 进入所选阶段时显示副窗口。房间阶段包括匹配和对局确认。
+        description: 进入所选阶段时显示副窗口。房间阶段包括匹配和对局确认。进入对局后不再强制弹出。
         lobby: 房间
         champ-select: 英雄选择
-        in-game: 游戏内
+        in-game: 游戏内（已停用）
       opacity:
         label: 副窗口不透明度
         description: 副窗口的半透明状态
@@ -304,7 +304,7 @@ settings:
         button: 重置
       showShortcut:
         label: 显示快捷键
-        description: 使用快捷键以显示或隐藏副窗口。当游戏位于前台时，将自动转为置顶状态。请确保开启了游戏的无边框或窗口模式，以便此窗口正常显示
+        description: 使用快捷键以显示或隐藏副窗口。置顶仅在桌面/其他应用前台时生效；游戏位于前台时会自动取消置顶，避免挡住客户端。请确保开启了游戏的无边框或窗口模式。
       showSkinSelector:
         label: 皮肤设置器
         description: 在选人助手中展示设置皮肤的快捷入口

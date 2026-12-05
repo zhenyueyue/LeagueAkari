@@ -29,7 +29,6 @@ import { RouterView, useRoute, useRouter } from 'vue-router'
 
 import SecondaryWindowTitlebar from './components/SecondaryWindowTitlebar.vue'
 import MayhemAugmentOffers from './extra-sources/widgets/MayhemAugmentOffers.vue'
-import { useMayhemAugmentHintWindow } from './extra-sources/use-mayhem-augment-hint-window'
 import { provideChampionData } from './context'
 import { useSecondarySettingsNavigation } from './settings/navigation'
 import { useChampionDataSources } from './sources/use-champion-data-sources'
@@ -38,7 +37,6 @@ const router = useRouter()
 const route = useRoute()
 
 provideChampionData()
-useMayhemAugmentHintWindow()
 useSecondarySettingsNavigation()
 
 const { sources, activeSource, selectSource } = useChampionDataSources()

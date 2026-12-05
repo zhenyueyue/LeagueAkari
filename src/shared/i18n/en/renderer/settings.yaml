@@ -293,10 +293,10 @@ settings:
         descriptionWithIcon: Open it from the quick icon on the right side of the title bar ({icon}) or from "Secondary Window" in the tray menu.
       autoShowStages:
         label: Automatically Show Window
-        description: Show the window when a selected stage begins. Lobby includes matchmaking and ready check.
+        description: Show the window when a selected stage begins. Lobby includes matchmaking and ready check. Entering a game no longer force-opens the window.
         lobby: Lobby
         champ-select: Champion Select
-        in-game: In Game
+        in-game: In Game (disabled)
       opacity:
         label: Window Opacity
         description: Adjust the transparency level of the secondary window.
@@ -306,7 +306,7 @@ settings:
         button: Reset
       showShortcut:
         label: Show Shortcut
-        description: Use the shortcut key to show or hide the secondary window. If the game is in the foreground, it will automatically get pinned. Make sure the game is in borderless or windowed mode for this window to display correctly.
+        description: Use the shortcut key to show or hide the secondary window. Pinning only applies on the desktop or over other apps; it is cleared while the game is in the foreground so the window does not cover the client. Use borderless or windowed mode.
       showSkinSelector:
         label: Skin Selector
         description: Display quick skin selection in the champion select assistant.

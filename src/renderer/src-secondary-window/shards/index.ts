@@ -3,6 +3,7 @@ import { AkariApiRenderer } from '@renderer-shared/shards/akari-api'
 import { AkariNavigationRenderer } from '@renderer-shared/shards/akari-navigation'
 import { AkariProtocolRenderer } from '@renderer-shared/shards/akari-protocol'
 import { AppCommonRenderer } from '@renderer-shared/shards/app-common'
+import { AugmentAdvisorRenderer } from '@renderer-shared/shards/augment-advisor'
 import { AutoChampConfigRenderer } from '@renderer-shared/shards/auto-champ-config'
 import { AutoGameflowRenderer } from '@renderer-shared/shards/auto-gameflow'
 import { AutoSelectRenderer } from '@renderer-shared/shards/auto-select'
@@ -27,6 +28,7 @@ manager.use(AkariApiRenderer)
 manager.use(AkariNavigationRenderer)
 manager.use(AkariProtocolRenderer)
 manager.use(AppCommonRenderer)
+manager.use(AugmentAdvisorRenderer)
 manager.use(AutoChampConfigRenderer)
 manager.use(AutoGameflowRenderer)
 manager.use(AutoSelectRenderer)

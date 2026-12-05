@@ -1,3 +1,4 @@
+import { watch, type FSWatcher } from 'node:fs'
 import path from 'node:path'
 
 import {
@@ -10,22 +11,22 @@ import {
 import { TailReader } from './tail-reader'
 
 export const TENCENT_LOG_POLL_INTERVAL_MS = 500
+/** How often we re-read summoner PUUID / rebuild the decrypt key when needed. */
+export const TENCENT_LOG_IDENTITY_REFRESH_MS = 15_000
 /** Records older than this when read are not acted on (late or replayed lines). */
 export const TENCENT_LOG_MAX_RECORD_AGE_MS = 45_000
 /** Offers that were not refreshed for this long are considered gone. */
 export const TENCENT_LOG_OFFER_TTL_MS = 60_000
-/** Give up on the key after this many undecryptable records without a single success. */
-const DECRYPT_FAILURES_BEFORE_FALLBACK = 3
 
 export type TencentLogStatus =
   | 'stopped'
   | 'disabled'
   | 'unsupported-platform'
   | 'not-cn'
+  | 'identity-unavailable'
   | 'no-puuid'
   | 'missing'
   | 'read-error'
-  | 'decrypt-failed'
   | 'unknown-format'
   | 'unknown-key'
   | 'waiting'
@@ -36,6 +37,7 @@ const PRE_READ_STATUSES = new Set<TencentLogStatus>([
   'disabled',
   'unsupported-platform',
   'not-cn',
+  'identity-unavailable',
   'no-puuid',
   'missing',
   'read-error'
@@ -66,6 +68,8 @@ export interface TencentLogSourceDeps {
   platform?: NodeJS.Platform
   logPath?: string | null
   now?: () => number
+  /** Disable directory watching in tests (poll-only). */
+  watchDirectory?: boolean
 }
 
 export function defaultTencentLogPath(env: NodeJS.ProcessEnv = process.env): string | null {
@@ -74,21 +78,25 @@ export function defaultTencentLogPath(env: NodeJS.ProcessEnv = process.env): str
 }
 
 /**
- * Optional, read-only source of exact augment offers and picks on the CN server. Whenever it cannot
- * be used (not Windows, not CN, no PUUID, file missing, key does not decrypt, unknown format or
- * augment key) it reports a status and publishes nothing, so OCR keeps working unchanged.
+ * Optional, read-only source of exact augment offers and picks on the CN server.
+ *
+ * Bad or undecryptable lines are skipped; they never lock the reader for the session.
+ * Missing PUUID is retryable. Log rotation / truncation resets the tail without replaying
+ * history. Directory watch (when available) wakes the poller when `main.log` is replaced.
  */
 export class TencentLogAugmentSource {
   private _timer: ReturnType<typeof setInterval> | null = null
   private _reading = false
   private _status: TencentLogStatus = 'stopped'
   private _reader: TailReader | null = null
+  private _dirWatcher: FSWatcher | null = null
+  private _watchedDir: string | null = null
   private _key: Buffer | null = null
   private _keyPuuid: string | null = null
-  private _decryptFailures = 0
-  private _decryptSuccesses = 0
+  private _lastIdentityRefreshAt = 0
   private _offers: TencentLogOffers | null = null
   private _hasRecords = false
+  private _decryptSkipLogged = false
   private readonly _warnedKeys = new Set<string>()
   private readonly _loggedStatuses = new Set<TencentLogStatus>()
 
@@ -98,7 +106,7 @@ export class TencentLogAugmentSource {
     return this._status
   }
 
-  /** True once valid game records were decoded this session and nothing has failed since. */
+  /** True once valid game records were decoded and the source is actively reading. */
   get healthy() {
     return this._status === 'active' && this._hasRecords
   }
@@ -111,13 +119,7 @@ export class TencentLogAugmentSource {
 
   start() {
     if (this._timer) return
-    // Keep prior decrypt successes so a soft restart between Mayhem games cannot lock us into
-    // decrypt-failed after a few non-game lines (OCR may be unavailable on the machine).
-    this._resetSession({ soft: this._decryptSuccesses > 0 })
-    if (this._status === 'decrypt-failed') {
-      this._status = 'stopped'
-      this._loggedStatuses.delete('decrypt-failed')
-    }
+    this._resetSession({ keepKey: true })
     this._timer = setInterval(() => void this.poll(), TENCENT_LOG_POLL_INTERVAL_MS)
     void this.poll()
   }
@@ -127,19 +129,20 @@ export class TencentLogAugmentSource {
       clearInterval(this._timer)
       this._timer = null
     }
+    this._stopDirWatcher()
     this._resetSession()
     this._setStatus('stopped')
   }
 
-  private _resetSession(options: { soft?: boolean } = {}) {
+  private _resetSession(options: { keepKey?: boolean } = {}) {
     this._reader?.reset()
-    if (!options.soft) {
-      this._decryptFailures = 0
-      this._decryptSuccesses = 0
-    } else {
-      this._decryptFailures = 0
-    }
     this._hasRecords = false
+    this._decryptSkipLogged = false
+    if (!options.keepKey) {
+      this._key = null
+      this._keyPuuid = null
+      this._lastIdentityRefreshAt = 0
+    }
     if (this._offers) {
       this._offers = null
       this._deps.onOffers(null)
@@ -157,19 +160,30 @@ export class TencentLogAugmentSource {
     if (status === 'stopped' || this._loggedStatuses.has(status)) return
     this._loggedStatuses.add(status)
     const message = `Tencent augment log source: ${status}${detail ? ` (${detail})` : ''}`
-    if (status === 'active' || status === 'waiting' || status === 'disabled') {
+    if (
+      status === 'active' ||
+      status === 'waiting' ||
+      status === 'disabled' ||
+      status === 'identity-unavailable'
+    ) {
       this._deps.logger.info(message)
     } else {
-      this._deps.logger.warn(`${message}; using OCR`)
+      this._deps.logger.warn(`${message}; using OCR when needed`)
     }
   }
 
-  private _fallback(status: TencentLogStatus, detail?: string) {
-    this._setStatus(status, detail)
+  private _clearOffersOnly() {
     if (this._offers) {
       this._offers = null
       this._deps.onOffers(null)
     }
+  }
+
+  private _pauseForIdentity(detail?: string) {
+    this._key = null
+    this._keyPuuid = null
+    this._clearOffersOnly()
+    this._setStatus('identity-unavailable', detail)
   }
 
   /** One polling step; exposed for tests. */
@@ -184,65 +198,146 @@ export class TencentLogAugmentSource {
   }
 
   private async _pollOnce() {
-    if (!this._deps.isEnabled()) return this._fallback('disabled')
+    if (!this._deps.isEnabled()) {
+      this._clearOffersOnly()
+      this._stopDirWatcher()
+      return this._setStatus('disabled')
+    }
     if ((this._deps.platform ?? process.platform) !== 'win32') {
-      return this._fallback('unsupported-platform')
+      this._clearOffersOnly()
+      return this._setStatus('unsupported-platform')
     }
-    if (!isTencentRegion(this._deps.getRegion())) return this._fallback('not-cn')
-    const puuid = this._deps.getPuuid()
-    if (!puuid) return this._fallback('no-puuid')
-    if (puuid !== this._keyPuuid) {
-      // Account switch: new key, and nothing of the previous account is reused.
-      this._key = deriveTencentLogKey(puuid)
-      this._keyPuuid = puuid
-      this._resetSession()
-      this._status = 'stopped'
+    if (!isTencentRegion(this._deps.getRegion())) {
+      this._clearOffersOnly()
+      return this._setStatus('not-cn')
     }
-    if (this._status === 'decrypt-failed') return
+
+    if (!this._refreshIdentityIfNeeded()) return
 
     const logPath = this._deps.logPath === undefined ? defaultTencentLogPath() : this._deps.logPath
-    if (!logPath) return this._fallback('missing', 'LOCALAPPDATA not set')
-    if (!this._reader || this._reader.path !== logPath) this._reader = new TailReader(logPath)
+    if (!logPath) {
+      this._clearOffersOnly()
+      return this._setStatus('missing', 'LOCALAPPDATA not set')
+    }
+    if (!this._reader || this._reader.path !== logPath) {
+      this._reader = new TailReader(logPath)
+      this._ensureDirWatcher(path.dirname(logPath), path.basename(logPath))
+    }
 
     const result = await this._reader.read()
-    if (result.status === 'missing') return this._fallback('missing')
-    if (result.status === 'error') return this._fallback('read-error', result.message)
+    if (result.status === 'missing') {
+      this._clearOffersOnly()
+      return this._setStatus('missing')
+    }
+    if (result.status === 'error') {
+      this._clearOffersOnly()
+      return this._setStatus('read-error', result.message)
+    }
     if (result.reset) {
-      // Rotation / truncation: never act on a previous file's stale offers.
-      this._fallback(this._hasRecords ? 'active' : 'waiting')
+      // Rotation / truncation: drop stale offers; wait for fresh records (no session lock).
+      this._clearOffersOnly()
+      this._hasRecords = false
+      if (this._status === 'active') this._setStatus('waiting', 'log rotated or truncated')
     }
 
     if (!this._hasRecords && PRE_READ_STATUSES.has(this._status)) this._setStatus('waiting')
 
     for (const line of result.lines) {
       this._handleDecoded(decodeTencentLogLine(line, this._key!))
-      if (this.status === 'decrypt-failed') return
     }
+  }
+
+  /**
+   * Returns false when identity is unavailable (caller should stop this poll).
+   * Rebuilds the AES key when PUUID changes.
+   */
+  private _refreshIdentityIfNeeded(): boolean {
+    const now = this._now()
+    const due =
+      !this._key ||
+      !this._keyPuuid ||
+      now - this._lastIdentityRefreshAt >= TENCENT_LOG_IDENTITY_REFRESH_MS
+
+    if (!due) return true
+
+    this._lastIdentityRefreshAt = now
+    const puuid = this._deps.getPuuid()?.trim() || null
+    if (!puuid) {
+      // Transient: keep polling; do not lock the session as a permanent key mismatch.
+      this._pauseForIdentity('summoner PUUID not available yet')
+      return false
+    }
+
+    if (puuid !== this._keyPuuid) {
+      const hadPreviousKey = Boolean(this._keyPuuid)
+      this._key = deriveTencentLogKey(puuid)
+      this._keyPuuid = puuid
+      this._hasRecords = false
+      this._decryptSkipLogged = false
+      this._clearOffersOnly()
+      // Only re-attach when switching accounts. First-time identity must not seek past lines
+      // that arrived while we were waiting for a PUUID.
+      if (hadPreviousKey) {
+        this._reader?.reset()
+        if (this._status !== 'stopped' && this._status !== 'disabled') {
+          this._setStatus('waiting', 'PUUID changed; decrypt key refreshed')
+        }
+      }
+    } else if (!this._key) {
+      this._key = deriveTencentLogKey(puuid)
+    }
+
+    return true
+  }
+
+  private _ensureDirWatcher(dir: string, fileName: string) {
+    if (this._deps.watchDirectory === false) return
+    if (this._dirWatcher && this._watchedDir === dir) return
+    this._stopDirWatcher()
+    try {
+      this._dirWatcher = watch(dir, { persistent: false }, (_event, changed) => {
+        if (changed && changed !== fileName) return
+        void this.poll()
+      })
+      this._watchedDir = dir
+      this._dirWatcher.on('error', () => {
+        this._stopDirWatcher()
+      })
+    } catch {
+      this._stopDirWatcher()
+    }
+  }
+
+  private _stopDirWatcher() {
+    if (this._dirWatcher) {
+      try {
+        this._dirWatcher.close()
+      } catch {
+        // ignore
+      }
+      this._dirWatcher = null
+    }
+    this._watchedDir = null
   }
 
   private _handleDecoded(decoded: TencentLogDecodeResult) {
     if (!decoded.ok) {
-      if (decoded.reason === 'not-a-record') return
-      if (decoded.reason === 'decrypt-failed') {
-        this._decryptFailures++
-        if (
-          this._decryptSuccesses === 0 &&
-          this._decryptFailures >= DECRYPT_FAILURES_BEFORE_FALLBACK
-        ) {
-          this._fallback('decrypt-failed', 'key from the current PUUID does not match')
+      // Skip non-records and undecryptable / unknown-format lines; never lock the reader.
+      if (decoded.reason === 'decrypt-failed' || decoded.reason === 'unknown-format') {
+        if (!this._decryptSkipLogged) {
+          this._decryptSkipLogged = true
+          this._deps.logger.warn(
+            'Tencent augment log source: skipped undecryptable or unknown-format line(s); keeping reader active'
+          )
         }
-        return
       }
-      this._fallback('unknown-format')
       return
     }
 
     if (!decoded.recognized) {
-      // Valid padding but no record marker: treat like a failed decryption for key detection.
-      this._handleDecoded({ ok: false, reason: 'decrypt-failed' })
+      // Valid PKCS padding without our marker — not our record; keep going.
       return
     }
-    this._decryptSuccesses++
     if (!decoded.event) return
     if (this._now() - decoded.at > TENCENT_LOG_MAX_RECORD_AGE_MS) return
 
@@ -250,11 +345,7 @@ export class TencentLogAugmentSource {
     if (decoded.event.kind === 'offers') {
       const keys = normalizeOfferedSlots(decoded.event.slots)
       if (!keys) {
-        // Cleared or malformed slot list: no exact offers for now.
-        if (this._offers) {
-          this._offers = null
-          this._deps.onOffers(null)
-        }
+        this._clearOffersOnly()
         return
       }
       const ids = keys.map((key) => this._deps.resolveKey(key))
@@ -272,17 +363,11 @@ export class TencentLogAugmentSource {
         }
       }
       if (!knownIds.length) {
-        // Nothing mapped: keep OCR as the only path for this round.
         this._setStatus('unknown-key', unknown.join(','))
-        if (this._offers) {
-          this._offers = null
-          this._deps.onOffers(null)
-        }
+        this._clearOffersOnly()
         return
       }
       this._setStatus('active')
-      // Preserve left-to-right order of mapped keys only (unknown slots are skipped so OCR can
-      // still match the remaining card names without blocking the overlay).
       this._offers = {
         keys: keys.filter((_, index) => ids[index] !== null),
         augmentIds: knownIds,

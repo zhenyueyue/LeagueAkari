@@ -1,4 +1,4 @@
-import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdtemp, rm, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -42,6 +42,7 @@ function setup(overrides: Partial<TencentLogSourceDeps> = {}) {
     onPicked: picks,
     platform: 'win32',
     logPath: file,
+    watchDirectory: false,
     ...overrides
   })
   return { source, offers, picks, logger }
@@ -109,21 +110,69 @@ describe('TencentLogAugmentSource', () => {
     expect(mac.source.status).toBe('unsupported-platform')
   })
 
-  it('gives up for the session when the key does not decrypt the log', async () => {
-    const { source, offers } = setup()
+  it('skips undecryptable lines and still accepts later good offers (no session lock)', async () => {
+    const { source, offers, logger } = setup()
     await source.poll()
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 5; i++) {
       await appendFile(
         file,
         line(offersPayload(['ARAM_BluntForce', 'WeaponOfDestiny']), new Date(), 'other')
       )
     }
     await source.poll()
-    expect(source.status).toBe('decrypt-failed')
+    expect(source.status).not.toBe('decrypt-failed' as never)
+    expect(offers).not.toHaveBeenCalled()
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('skipped undecryptable or unknown-format')
+    )
 
     await appendFile(file, line(offersPayload(['ARAM_BluntForce', 'WeaponOfDestiny'])))
     await source.poll()
+    expect(source.status).toBe('active')
+    expect(offers).toHaveBeenCalledWith(
+      expect.objectContaining({ augmentIds: [1007, 3081] })
+    )
+  })
+
+  it('treats a missing PUUID as retryable identity-unavailable', async () => {
+    let puuid: string | null = null
+    const { source, offers } = setup({ getPuuid: () => puuid })
+    await source.poll()
+    expect(source.status).toBe('identity-unavailable')
     expect(offers).not.toHaveBeenCalled()
+
+    puuid = PUUID
+    await source.poll() // attach key + tail at EOF after identity returns
+    expect(source.status).toBe('waiting')
+
+    await appendFile(file, line(offersPayload(['ARAM_BluntForce', 'WeaponOfDestiny'])))
+    await source.poll()
+    expect(source.status).toBe('active')
+    expect(offers).toHaveBeenCalledWith(
+      expect.objectContaining({ augmentIds: [1007, 3081] })
+    )
+  })
+
+  it('resets the tail on log replace without locking the source', async () => {
+    const { source, offers } = setup()
+    await source.poll()
+    await appendFile(file, line(offersPayload(['ARAM_BluntForce', 'WeaponOfDestiny'])))
+    await source.poll()
+    expect(source.healthy).toBe(true)
+
+    await unlink(file)
+    await writeFile(path.join(dir, 'keep'), 'x')
+    await writeFile(file, '')
+    await source.poll()
+    expect(source.currentOffers).toBeNull()
+    expect(source.status).not.toBe('decrypt-failed' as never)
+
+    await appendFile(file, line(offersPayload(['ARAM_InfernoTriggered', 'WeaponOfDestiny'])))
+    await source.poll()
+    expect(source.status).toBe('active')
+    expect(offers).toHaveBeenLastCalledWith(
+      expect.objectContaining({ augmentIds: [1100, 3081] })
+    )
   })
 
   it('publishes mapped slots when some augment keys are unknown', async () => {

@@ -273,15 +273,7 @@ export function useLoadout() {
       const prismItems = champion.data?.prism_items ?? []
       const lastItems = champion.data.last_items ?? []
 
-      if (isHexdata) {
-        // Featured Hexdata path lives in starter_items: one early 精选装备 block, not buried last.
-        if (starterItems.length) {
-          itemGroups.push({
-            title: t('opgg.champion.starterItemTextHexdata'),
-            items: starterItems.flatMap((s: any) => s.ids)
-          })
-        }
-      } else if (starterItems.length) {
+      if (!isHexdata && starterItems.length) {
         starterItems.slice(0, 3).forEach((s: any, i: number) => {
           itemGroups.push({
             title: indexedBlockTitle('starter', i + 1, s.pick_rate),
@@ -336,6 +328,21 @@ export function useLoadout() {
             return acc
           }, [])
         })
+      }
+
+      // Hexdata 精选装备: one last shop row with all featured ids together (not one item per block).
+      if (isHexdata && starterItems.length) {
+        const featuredIds: number[] = []
+        for (const id of starterItems.flatMap((s: any) => s.ids as number[])) {
+          if (!featuredIds.includes(id)) featuredIds.push(id)
+          if (featuredIds.length >= 5) break
+        }
+        if (featuredIds.length) {
+          itemGroups.push({
+            title: t('opgg.champion.starterItemTextHexdata'),
+            items: featuredIds
+          })
+        }
       }
 
       await lc.writeItemSetsToDisk([

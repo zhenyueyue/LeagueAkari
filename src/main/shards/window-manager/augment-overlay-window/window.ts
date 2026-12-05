@@ -1,3 +1,4 @@
+import { computeAugmentOverlayBounds } from '@main/shards/augment-advisor/layout'
 import icon from '@resources/LA_ICON.ico?asset&asarUnpack'
 import { screen } from 'electron'
 import { compareShallow, computed } from 'mobx'
@@ -17,7 +18,6 @@ export class AkariAugmentOverlayWindow extends BaseAkariWindow<
   static readonly BASE_WIDTH = 920
   static readonly FOUR_CARD_WIDTH = 1160
   static readonly BASE_HEIGHT = 336
-  static readonly ALIGNED_HEIGHT = 172
   static readonly MIN_WIDTH = 640
   static readonly MIN_HEIGHT = 140
 
@@ -230,26 +230,18 @@ export class AkariAugmentOverlayWindow extends BaseAkariWindow<
     const result = this._context.augmentAdvisor.state.result
     const isPreview = this._context.augmentAdvisor.state.previewActive
 
-    // When alignToCards is enabled and OCR provided physical screen coordinates of the
-    // augment card band, position the transparent overlay directly ABOVE the card top border
-    // so zero pixels overlap the in-game card artwork or icons.
+    // When alignToCards is enabled and the offers came from OCR, lay the transparent overlay window
+    // over the card row: it spans the card band horizontally and runs from just above the card top
+    // (status crest) to the card bottom edge, so each per-card plaque sits INSIDE the bottom of its
+    // card. The rect is derived from the display size and fixed layout fractions only, never from
+    // per-frame OCR boxes or from whichever monitor the window currently sits on, so it cannot jump.
     if (this.settings.alignToCards && !isPreview && result?.captureBand) {
-      const dipBand = screen.screenToDipRect(this._window, result.captureBand)
-      const display = screen.getDisplayMatching(dipBand)
-      const overlayHeight = AkariAugmentOverlayWindow.ALIGNED_HEIGHT
-      const targetWidth = Math.max(AkariAugmentOverlayWindow.MIN_WIDTH, dipBand.width)
-      const targetX = dipBand.x
-      // Card title band sits at y=0.36..0.47 (h=0.11); card top border sits at y≈0.175.
-      const cardTopY = dipBand.y - Math.round(dipBand.height * 1.68)
-      const targetY = Math.max(display.workArea.y + 2, cardTopY - overlayHeight - 2)
-
-      this._setBoundsSafely({
-        x: Math.round(targetX),
-        y: Math.round(targetY),
-        width: Math.round(targetWidth),
-        height: overlayHeight
-      })
-      return
+      const display = screen.getPrimaryDisplay()
+      const target = computeAugmentOverlayBounds(display.bounds)
+      if (target) {
+        this._setBoundsSafely(target)
+        return
+      }
     }
 
     const offerCount = result?.offers.length ?? 3
@@ -272,8 +264,29 @@ export class AkariAugmentOverlayWindow extends BaseAkariWindow<
 
   private _setBoundsSafely(bounds: { x: number; y: number; width: number; height: number }) {
     if (!this._window || this._window.isDestroyed()) return
+
+    const target = {
+      x: Math.round(bounds.x),
+      y: Math.round(bounds.y),
+      width: Math.round(bounds.width),
+      height: Math.round(bounds.height)
+    }
+
+    // Re-applying identical bounds is not free on Windows: setBounds on a DPI-scaled transparent
+    // window rounds DIP<->pixel and can nudge the window by a pixel or two on every call. Only move
+    // the window when it really differs (tolerate 1px of rounding drift).
+    const current = this._window.getBounds()
+    if (
+      Math.abs(current.x - target.x) <= 1 &&
+      Math.abs(current.y - target.y) <= 1 &&
+      Math.abs(current.width - target.width) <= 1 &&
+      Math.abs(current.height - target.height) <= 1
+    ) {
+      return
+    }
+
     this._window.setResizable(true)
-    this._window.setBounds(bounds)
+    this._window.setBounds(target)
     this._window.setResizable(false)
   }
 

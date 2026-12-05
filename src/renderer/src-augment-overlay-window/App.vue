@@ -1,8 +1,15 @@
 <template>
-  <div class="flex h-full w-full flex-col px-2 pt-1 pb-2">
+  <div
+    class="flex h-full w-full flex-col"
+    :class="result && isAlignedMode ? 'pt-1 pb-2' : 'px-2 pt-1 pb-2'"
+  >
     <SetupInAppScope />
 
-    <!-- Aligned mode: chamfered Hextech esports plaques floating cleanly above each augment card -->
+    <!--
+      Aligned mode: the window covers the card row. The status crest sits at the top (above the cards)
+      and the per-card plaques sit INSIDE the bottom of each card. No horizontal padding, so a card's
+      `left: anchorX%` maps exactly onto the card band.
+    -->
     <div v-if="result && isAlignedMode" class="flex h-full w-full flex-col justify-between">
       <!-- Top centered Hextech status crest -->
       <div class="flex justify-center">
@@ -81,7 +88,7 @@
         </div>
       </div>
 
-      <!-- Per-card chamfered Hextech plaques -->
+      <!-- Per-card chamfered Hextech plaques, hugging the inside bottom of each card -->
       <div class="relative h-29 w-full">
         <div
           v-for="card in result.offers"

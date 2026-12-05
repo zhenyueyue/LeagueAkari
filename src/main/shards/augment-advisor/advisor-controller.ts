@@ -31,6 +31,7 @@ import {
 import { formatError } from '@shared/utils/errors'
 
 import type { AugmentAdvisorMainContext } from './context'
+import { augmentSlotAnchors } from './layout'
 import type { AugmentOcrExecutor } from './ocr-executor'
 import {
   TencentLogAugmentSource,
@@ -572,10 +573,14 @@ export class AugmentAdvisorController {
       if (typeof offer.anchorX === 'number') ocrAnchorById.set(offer.augmentId, offer.anchorX)
     }
 
-    // The log gives the cards, OCR only their position: matching column count first, then OCR
-    // matches of the same augments, then the current plaques, then an even split of the band.
+    // Horizontal positions come from the fixed Mayhem card layout (3/4-card slot centers), not
+    // from `(i+0.5)/N` across the band (that pulls outer plaques off the cards). OCR only confirms
+    // which names sit in which left-to-right slot when the column count matches.
+    const layoutAnchors = augmentSlotAnchors(count)
     let anchors: number[]
-    if (columnCenters.length === count) {
+    if (layoutAnchors) {
+      anchors = layoutAnchors
+    } else if (columnCenters.length === count) {
       anchors = [...columnCenters]
     } else if (ids.every((id) => ocrAnchorById.has(id))) {
       anchors = ids.map((id) => ocrAnchorById.get(id)!)
@@ -705,9 +710,11 @@ export class AugmentAdvisorController {
       const apiOfferIds = extractMayhemAugmentOffers(game.data)
       if (apiOfferIds?.length) {
         this._lastApiOffersAt = Date.now()
+        const layoutAnchors = augmentSlotAnchors(apiOfferIds.length)
         const offers: OfferInput[] = apiOfferIds.map((augmentId, slotIndex) => ({
           slotIndex,
-          augmentId
+          augmentId,
+          anchorX: layoutAnchors?.[slotIndex] ?? null
         }))
         await this._evaluateAndPublish(mode, championId, 'api', offers)
         return
@@ -844,12 +851,15 @@ export class AugmentAdvisorController {
 
       const catalog = this._buildCatalog()
       const matched = matchAugmentOffersFromOcrLines(scan.lines, catalog)
+      const layoutAnchors = augmentSlotAnchors(matched.length)
       const validOffers: OfferInput[] = matched.map((item, slotIndex) => ({
         slotIndex,
         augmentId: item.augmentId,
         matchedName: item.matchedName,
         matchConfidence: item.confidence,
-        anchorX: item.anchorX ?? null
+        // Prefer fixed slot centers so 3-card and 4-card plaques stay on the cards; OCR order is
+        // left-to-right, OCR x is only a fallback for unknown counts.
+        anchorX: layoutAnchors?.[slotIndex] ?? item.anchorX ?? null
       }))
 
       // Automatic polling wants 2+ recognized cards so random HUD text during combat cannot pop the

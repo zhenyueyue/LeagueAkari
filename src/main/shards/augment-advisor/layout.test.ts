@@ -6,8 +6,10 @@ import {
   AUGMENT_PLAQUE_BOTTOM_Y,
   AUGMENT_PLAQUE_HEIGHT_Y,
   AUGMENT_PLAQUE_TOP_Y,
+  AUGMENT_SLOT_CENTERS_IN_BAND,
   DEFAULT_AUGMENT_CAPTURE_BAND,
   OVERLAY_STATUS_STRIP_HEIGHT,
+  augmentSlotAnchors,
   computeAugmentCaptureBand,
   computeAugmentOverlayBounds,
   computeAugmentPlaqueBlockHeight
@@ -83,5 +85,45 @@ describe('augment overlay layout (recalibrated from CN Mayhem screenshot)', () =
     const plaqueBottom = bounds.y + bounds.height
     expect(Math.abs(plaqueTop - plaqueBoxTopY)).toBeLessThanOrEqual(8)
     expect(Math.abs(plaqueBottom - plaqueBoxBottomY)).toBeLessThanOrEqual(4)
+  })
+})
+
+describe('augment card slot centers (3-card and 4-card)', () => {
+  const band = DEFAULT_AUGMENT_CAPTURE_BAND
+
+  it('matches the measured 4-card screen centers through the capture band', () => {
+    // overlay-four-cards-misaligned.png 2560×1440: 虹吸 / 侵蚀 / 台风 / 狂热者
+    const screenCenters = [0.2129, 0.4043, 0.5957, 0.7871]
+    const bandRelative = screenCenters.map((center) => (center - band.x) / band.w)
+    const slots = AUGMENT_SLOT_CENTERS_IN_BAND[4]!
+    expect(slots).toHaveLength(4)
+    bandRelative.forEach((expected, index) => {
+      expect(slots[index]).toBeCloseTo(expected, 2)
+    })
+    // Outer slots are NOT `(i+0.5)/4` (0.125 / 0.875) — that was the misalignment.
+    expect(slots[0]).toBeGreaterThan(0.15)
+    expect(slots[3]).toBeLessThan(0.85)
+    expect(Math.abs(slots[0] - 0.125)).toBeGreaterThan(0.03)
+  })
+
+  it('matches the measured 3-card screen centers and keeps the prior vertical box', () => {
+    // overlay-desired-region.png 2048×1152
+    const screenCenters = [0.309, 0.5, 0.692]
+    const bandRelative = screenCenters.map((center) => (center - band.x) / band.w)
+    const slots = AUGMENT_SLOT_CENTERS_IN_BAND[3]!
+    bandRelative.forEach((expected, index) => {
+      expect(slots[index]).toBeCloseTo(expected, 2)
+    })
+    expect(AUGMENT_CARD_TOP_Y).toBeCloseTo(0.178, 3)
+    expect(AUGMENT_PLAQUE_TOP_Y).toBeCloseTo(0.522, 3)
+    expect(AUGMENT_PLAQUE_BOTTOM_Y).toBeCloseTo(0.635, 3)
+    expect(AUGMENT_CARD_BOTTOM_Y).toBeCloseTo(0.65, 3)
+  })
+
+  it('returns typed anchors for 2/3/4 and null otherwise', () => {
+    expect(augmentSlotAnchors(3)).toEqual([0.278, 0.5, 0.723])
+    expect(augmentSlotAnchors(4)).toEqual([0.166, 0.389, 0.611, 0.834])
+    expect(augmentSlotAnchors(2)).toHaveLength(2)
+    expect(augmentSlotAnchors(5)).toBeNull()
   })
 })

@@ -274,7 +274,7 @@ describe('AugmentAdvisorController Tencent log source', () => {
     expect(await run()).toBe(true)
     expect(state.result?.detectionSource).toBe('log')
     expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
-    expect(state.result?.offers.map((o) => o.anchorX)).toEqual([0.2, 0.5, 0.8])
+    expect(state.result?.offers.map((o) => o.anchorX)).toEqual([0.278, 0.5, 0.723])
   })
 
   it('updates immediately on a logged reroll and records the logged pick', async () => {
@@ -334,4 +334,17 @@ describe('AugmentAdvisorController OCR slot hysteresis', () => {
     await run()
     expect(state.result!.offers.map((o) => o.augmentId)).toContain(2005)
   })
+})
+
+it('pins four-card plaques to the measured band slot centers', async () => {
+  const lines = [
+    { text: '大力', centerX: 0.12, centerY: 0.5 },
+    { text: '珠光护手', centerX: 0.37, centerY: 0.5 },
+    { text: '灵巧', centerX: 0.62, centerY: 0.5 },
+    { text: '扳机炼狱', centerX: 0.87, centerY: 0.5 }
+  ]
+  const { state, run } = setup([{ lines }])
+  await run()
+  expect(state.result?.offers).toHaveLength(4)
+  expect(state.result?.offers.map((o) => o.anchorX)).toEqual([0.166, 0.389, 0.611, 0.834])
 })

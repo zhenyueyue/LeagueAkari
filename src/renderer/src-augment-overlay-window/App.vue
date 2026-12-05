@@ -646,12 +646,17 @@ const gridColsClass = computed(() => {
 
 const alignedCardWidthClass = computed(() => {
   const count = result.value?.offers.length ?? 3
-  if (count >= 4) return 'w-[21.5%] min-w-46 max-w-62'
-  return 'w-[23.5%] min-w-54 max-w-74'
+  // Card body is ≈16.9% of the capture band (0.145 of the 16:9 client). Keep the plaque slightly
+  // inset so it sits inside the empty description area for both 3-card and 4-card rows.
+  if (count >= 4) return 'w-[15.5%] min-w-40 max-w-72'
+  if (count === 2) return 'w-[15.5%] min-w-44 max-w-72'
+  return 'w-[15.5%] min-w-44 max-w-72'
 })
 
 const alignedCardStyle = (card: AugmentRecommendationCard) => {
-  const pct = Math.min(88, Math.max(12, (card.anchorX ?? 0.5) * 100))
+  // Slot centers for 4-card go down to ≈0.166 / up to ≈0.834 of the band — do not clamp to 12..88
+  // or the outer plaques shift inward off the cards.
+  const pct = Math.min(95, Math.max(5, (card.anchorX ?? 0.5) * 100))
   return { left: `${pct}%` }
 }
 

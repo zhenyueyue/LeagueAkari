@@ -68,6 +68,29 @@ export const AUGMENT_PLAQUE_BOTTOM_Y = 0.635
  */
 export const OVERLAY_STATUS_STRIP_HEIGHT = 40
 
+/**
+ * Horizontal center of each augment card as a fraction of the OCR / overlay capture band (0 = band
+ * left, 1 = band right). Measured from real CN Mayhem screenshots on 16:9:
+ * - 3-card (2048×1152): screen centers ≈ 0.309 / 0.500 / 0.692
+ * - 4-card (2560×1440): screen centers ≈ 0.213 / 0.404 / 0.596 / 0.787
+ * Converted through DEFAULT_AUGMENT_CAPTURE_BAND (x=0.07, w=0.86). Card width ≈ 0.145 of the
+ * client (≈ 0.169 of the band) in both layouts; only the span changes.
+ *
+ * Plaques must use these fixed slots. `(i + 0.5) / N` across the full band is wrong: it pulls the
+ * outer plaques toward the band edges and misses the cards (seen on the 4-card misaligned shot).
+ */
+export const AUGMENT_SLOT_CENTERS_IN_BAND: Readonly<Record<number, readonly number[]>> = {
+  2: [0.278, 0.722],
+  3: [0.278, 0.5, 0.723],
+  4: [0.166, 0.389, 0.611, 0.834]
+}
+
+/** Band-relative anchors for an N-card offer, or null when N is not a known layout. */
+export function augmentSlotAnchors(count: number): number[] | null {
+  const centers = AUGMENT_SLOT_CENTERS_IN_BAND[count]
+  return centers ? centers.map((value) => Number(value.toFixed(4))) : null
+}
+
 /** Plaque band height as a fraction of client height (description empty area). */
 export const AUGMENT_PLAQUE_HEIGHT_Y = AUGMENT_PLAQUE_BOTTOM_Y - AUGMENT_PLAQUE_TOP_Y
 

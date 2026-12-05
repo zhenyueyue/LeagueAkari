@@ -65,7 +65,9 @@
           </div>
 
           <template v-if="showAdvancedStats" #metrics>
-            <div class="flex flex-wrap items-center gap-1">
+            <div
+              class="flex min-w-0 flex-nowrap items-center gap-x-1 overflow-x-auto [font-variant-numeric:tabular-nums]"
+            >
               <div
                 v-if="a.recommendationLabel"
                 class="flex h-4 shrink-0 items-center justify-center rounded bg-black/10 px-1 text-[11px] text-black dark:bg-white/10 dark:text-white"
@@ -100,10 +102,11 @@
                 <span class="ml-1 font-bold">{{ formatDelta(a.deltaWinRate) }}</span>
               </div>
               <div
+                v-if="a.popular != null && Number.isFinite(a.popular) && a.popular > 0"
                 class="flex h-4 shrink-0 items-center justify-center rounded bg-black/10 px-1 text-[11px] text-black dark:bg-white/10 dark:text-white"
               >
                 {{ t('opgg.champion.augmentPopular') }}
-                <span class="ml-1 font-bold">{{ a.popular }}</span>
+                <span class="ml-1 font-bold">{{ formatPopular(a.popular) }}</span>
               </div>
             </div>
           </template>
@@ -308,6 +311,10 @@ function formatDelta(value: number) {
   const pct = value * 100
   const sign = pct > 0 ? '+' : ''
   return `${sign}${pct.toFixed(1)}%`
+}
+function formatPopular(value: number) {
+  // Avoid binary-float junk like 18.121399999999998 from pickRate * 100.
+  return Number.isFinite(value) ? (Math.round(value * 10) / 10).toFixed(1) : '-'
 }
 
 </script>

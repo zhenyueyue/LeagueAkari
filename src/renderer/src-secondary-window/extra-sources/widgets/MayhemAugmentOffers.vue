@@ -7,34 +7,22 @@
       <div class="text-[13px] font-bold">{{ t('opgg.mayhemAugmentOffers.title') }}</div>
     </div>
     <div class="mb-1 text-[11px] text-black/60 dark:text-white/60">
-      {{
-        picked.length
-          ? t('opgg.mayhemAugmentOffers.picked')
-          : t('opgg.mayhemAugmentOffers.empty')
-      }}
+      {{ t('opgg.mayhemAugmentOffers.picked') }}
     </div>
-    <div v-if="picked.length" class="flex flex-col gap-1">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
       <div
         v-for="item in picked"
         :key="item.id"
-        class="flex min-w-0 items-center gap-2 rounded px-1 py-0.5"
+        class="flex min-w-0 max-w-full items-center gap-1.5 rounded px-1 py-0.5"
       >
         <AugmentDisplay :augment-id="item.id" :rarity="item.rarity" :size="28" />
-        <div class="min-w-0 flex-1">
-          <div class="truncate text-xs">
-            {{ item.name }}
-            <span v-if="item.rarityLabel" class="text-black/50 dark:text-white/50">
-              {{ item.rarityLabel }}
-            </span>
-          </div>
+        <div class="min-w-0 truncate text-xs">
+          {{ item.name }}
+          <span v-if="item.rarityLabel" class="text-black/50 dark:text-white/50">
+            {{ item.rarityLabel }}
+          </span>
         </div>
       </div>
-    </div>
-    <div
-      v-else
-      class="rounded border border-dashed border-black/10 px-2 py-3 text-center text-[11px] text-black/50 dark:border-white/10 dark:text-white/50"
-    >
-      {{ t('opgg.mayhemAugmentOffers.emptyHint') }}
     </div>
   </div>
 </template>
@@ -46,7 +34,6 @@ import {
   useAkariResourceProvider
 } from '@renderer-shared/providers/akari-resource'
 import { useAugmentAdvisorStore } from '@renderer-shared/shards/augment-advisor/store'
-import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { useChampionDataStore } from '@secondary-window/shards/champion-data/store'
 import { useTranslation } from 'i18next-vue'
 import { computed } from 'vue'
@@ -54,7 +41,6 @@ import { computed } from 'vue'
 const { t } = useTranslation()
 const resources = useAkariResourceProvider()
 const advisorStore = useAugmentAdvisorStore()
-const lcs = useLeagueClientStore()
 const championDataStore = useChampionDataStore()
 
 const rarityLabel = (rarity: AugmentRarity | null | undefined) => {
@@ -77,10 +63,8 @@ const picked = computed(() =>
   })
 )
 
-/** Show during Mayhem sessions, or whenever picks already exist. Never invent recommendations. */
-const visible = computed(() => {
-  if (!championDataStore.settings.mayhemAugmentHintEnabled) return false
-  if (picked.value.length > 0) return true
-  return lcs.gameflow.session?.gameData.queue?.gameMode === 'KIWI'
-})
+/** Only show when there is at least one pick — empty shell wastes space. */
+const visible = computed(
+  () => championDataStore.settings.mayhemAugmentHintEnabled && picked.value.length > 0
+)
 </script>

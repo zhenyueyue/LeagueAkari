@@ -1,13 +1,13 @@
 <template>
-  <SettingsSection v-if="champion && champion.data.starter_items && champion.data.starter_items.length" section-id="starting" :title="sectionTitle">
-    <template v-if="champion.data.starter_items.length > 4" #headerSuffix>
+  <SettingsSection v-if="champion && visibleStarters.length" section-id="starting" :title="sectionTitle">
+    <template v-if="visibleStarters.length > 4" #headerSuffix>
       <ExpandButton v-model:expanded="isStarterItemsExpanded" />
     </template>
     <div class="p-3">
     
     <div
       class="mb-1 flex items-center gap-1 last:mb-0"
-      v-for="(s, i) of champion.data.starter_items.slice(0, isStarterItemsExpanded ? Infinity : 4)"
+      v-for="(s, i) of visibleStarters.slice(0, isStarterItemsExpanded ? Infinity : 4)"
     >
       <div class="min-w-4 text-[10px] text-[#666666] dark:text-[#b2b2b2]">#{{ i + 1 }}</div>
       <template v-for="(ss, i) of s.ids">
@@ -22,9 +22,10 @@
       <div class="desc ml-auto flex items-center">
         <div class="pick flex min-w-19 flex-col items-center">
           <span
+            v-if="hasVisiblePickRate(s.pick_rate)"
             class="pick-rate text-xs font-bold text-[#1a1a1a] dark:text-[#ebebeb]"
             :title="t('opgg.champion.pickRate')"
-            >{{ (s.pick_rate * 100).toFixed(2) }}%</span
+            >{{ formatPickRatePercent(s.pick_rate) }}</span
           >
           <span
             class="pick-play text-center text-xs text-[#666666] dark:text-[#bebebe]"
@@ -60,6 +61,11 @@ import { NIcon } from 'naive-ui'
 import { computed, ref, watchEffect } from 'vue'
 
 import { useOpgg } from '../context'
+import {
+  formatPickRatePercent,
+  hasUsefulPickStats,
+  hasVisiblePickRate
+} from '../utils/pick-stats'
 
 const { champion, effectiveSource } = useOpgg()
 
@@ -72,6 +78,10 @@ const sectionTitle = computed(() =>
 const { t } = useTranslation()
 
 const isStarterItemsExpanded = ref(false)
+
+const visibleStarters = computed(
+  () => (champion.value?.data.starter_items ?? []).filter((row) => hasUsefulPickStats(row))
+)
 
 watchEffect(() => {
   if (!champion.value) {

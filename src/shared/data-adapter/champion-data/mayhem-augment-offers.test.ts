@@ -99,9 +99,9 @@ describe('Mayhem augment offer parsing', () => {
     expect(mayhemAugmentWinRateSourceOrder('qq101')).toEqual([
       'qq101',
       'hexdata',
-      'arammeta',
       'haidoubang',
-      'aramkit'
+      'aramkit',
+      'arammeta'
     ])
     expect(mayhemAugmentWinRateSourceOrder('opgg')[0]).toBe('hexdata')
   })

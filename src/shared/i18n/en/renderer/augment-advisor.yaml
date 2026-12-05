@@ -19,6 +19,8 @@ augmentAdvisor:
     rerollSuggested: Reroll
     pairsWith: Pairs with
     recommendedItems: Items
+    pickRate: 'Pick {{rate}}'
+    rank: '#{{rank}}'
     games_one: '{{count}} game'
     games_other: '{{count}} games'
   pool:

@@ -91,12 +91,12 @@
       </div>
 
       <!--
-        Plaque strip: ~23% of the overlay window ≈ the measured empty description box
-        (AUGMENT_PLAQUE_TOP_Y..BOTTOM_Y). Absolute bottom so it cannot float up over the icons.
+        Plaque strip fills the lower card body (AUGMENT_PLAQUE_TOP_Y..BOTTOM_Y ≈ 0.500..0.642).
+        Absolute bottom so it cannot float up over the icons / descriptions.
       -->
       <div
         class="absolute right-0 bottom-0 left-0 overflow-hidden"
-        style="height: 23%; min-height: 96px; max-height: 168px"
+        style="height: 30%; min-height: 110px; max-height: 220px"
       >
         <div
           v-for="card in result.offers"
@@ -134,9 +134,9 @@
           <div class="hex-frame p-[1.5px]" :class="frameGradientClass(card)">
             <!-- Inner deep Hextech panel -->
             <div
-              class="hex-inner relative flex max-h-[168px] min-h-0 flex-col justify-between overflow-hidden px-3 pt-2 pb-1.5 text-slate-100"
+              class="hex-inner relative flex max-h-[220px] min-h-0 flex-col justify-between overflow-hidden px-2.5 pt-2 pb-1.5 text-slate-100"
               :class="innerToneClass(card)"
-              style="height: min(100%, 148px)"
+              style="height: min(100%, 200px)"
             >
               <!-- Subtle corner tech accents -->
               <span class="hex-corner-tl" :class="cornerAccentClass(card)" />
@@ -212,8 +212,8 @@
                     </span>
                   </div>
 
-                  <!-- Clean single footer meta line (never clips) -->
-                  <div class="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
+                  <!-- Name + games -->
+                  <div class="mt-1 flex items-center justify-between gap-2 text-[11px]">
                     <div class="flex min-w-0 items-center gap-1.5 text-slate-300/85">
                       <span class="truncate font-medium text-slate-200">
                         {{ resolveAugmentName(card) }}
@@ -268,6 +268,19 @@
                           rate: formatWholePercent(card.rerollUpgradeChance)
                         })
                       }}
+                    </span>
+                  </div>
+
+                  <!-- Extra stats: pick / rank when available -->
+                  <div
+                    v-if="card.pickRate != null || card.sourceRank != null"
+                    class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-300/90 [font-variant-numeric:tabular-nums]"
+                  >
+                    <span v-if="card.pickRate != null && card.pickRate > 0">
+                      {{ t('augmentAdvisor.card.pickRate', { rate: formatPercent(card.pickRate) }) }}
+                    </span>
+                    <span v-if="card.sourceRank != null">
+                      {{ t('augmentAdvisor.card.rank', { rank: card.sourceRank }) }}
                     </span>
                   </div>
                 </div>
@@ -646,11 +659,10 @@ const gridColsClass = computed(() => {
 
 const alignedCardWidthClass = computed(() => {
   const count = result.value?.offers.length ?? 3
-  // Card body is ≈16.9% of the capture band (0.145 of the 16:9 client). Keep the plaque slightly
-  // inset so it sits inside the empty description area for both 3-card and 4-card rows.
-  if (count >= 4) return 'w-[15.5%] min-w-40 max-w-72'
-  if (count === 2) return 'w-[15.5%] min-w-44 max-w-72'
-  return 'w-[15.5%] min-w-44 max-w-72'
+  // Card body ≈16.9% of the band; plaques fill nearly the full card bottom width.
+  if (count >= 4) return 'w-[16.6%] min-w-40 max-w-80'
+  if (count === 2) return 'w-[16.6%] min-w-44 max-w-80'
+  return 'w-[16.6%] min-w-44 max-w-80'
 })
 
 const alignedCardStyle = (card: AugmentRecommendationCard) => {

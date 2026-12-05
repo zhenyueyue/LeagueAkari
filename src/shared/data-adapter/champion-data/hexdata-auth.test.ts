@@ -29,6 +29,8 @@ describe('hexdata authenticated account API parsers', () => {
     expect(detail).not.toBeNull()
     expect(detail!.augments[0].hexScore).toBeGreaterThan(90)
     expect(detail!.bootItems?.length).toBeGreaterThan(0)
+    expect(detail!.bootItems?.some((item) => (item.pickRate ?? 0) > 0)).toBe(true)
+    expect(detail!.terminalItemTrios?.some((trio) => (trio.pickRate ?? 0) > 0)).toBe(true)
     expect(detail!.featuredItemIds?.length).toBeGreaterThan(0)
     expect(detail!.summonerSpells?.length).toBeGreaterThan(0)
 
@@ -41,7 +43,10 @@ describe('hexdata authenticated account API parsers', () => {
     })
     expect(adapted.sections.augments?.[0].performanceScore).toBe(detail!.augments[0].hexScore)
     expect(adapted.sections.itemBuilds?.some((slot) => slot.slot === 'boots')).toBe(true)
-    expect(adapted.sections.itemBuilds?.some((slot) => slot.slot === 'starting')).toBe(true)
+    const boots = adapted.sections.itemBuilds?.find((slot) => slot.slot === 'boots')
+    expect(boots?.options.some((opt) => (opt.performance.pickRate ?? 0) > 0)).toBe(true)
+    const core = adapted.sections.itemBuilds?.find((slot) => slot.slot === 'core')
+    expect(core?.options.some((opt) => (opt.performance.pickRate ?? 0) > 0)).toBe(true)
     expect(adapted.sections.summonerSpells?.[0].spellIds.length).toBeGreaterThanOrEqual(2)
   })
 

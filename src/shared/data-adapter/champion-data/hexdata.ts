@@ -47,6 +47,7 @@ export interface HexdataItemRow {
   name: string | null
   winRate: number | null
   games: number | null
+  pickRate?: number | null
   hexScore: number | null
 }
 
@@ -60,7 +61,15 @@ export interface HexdataChampionDetail {
   /** 优先拿 / 谨慎拿 style labels keyed by augment id. */
   augmentLabels?: Record<number, string>
   featuredItemIds?: number[]
-  terminalItemTrios?: Array<{ itemIds: number[]; games: number; wins: number; winRate: number }>
+  /** Featured / formula starters with real sample stats when known. */
+  featuredItems?: HexdataItemRow[]
+  terminalItemTrios?: Array<{
+    itemIds: number[]
+    games: number
+    wins: number
+    winRate: number
+    pickRate?: number | null
+  }>
   bootItems?: HexdataItemRow[]
   /** Present only when `/data/heroes/{id}.json` is reachable (usually login-walled). */
   summonerSpells?: ChampionSummonerSpellRecommendation[]
@@ -369,12 +378,48 @@ export function adaptHexdataDetails(
   const featured = detail.featuredItemIds ?? []
   const trios = detail.terminalItemTrios ?? []
 
-  if (featured.length) {
+  const inferredHeroGames = (() => {
+    if (detail.summary.games && detail.summary.games > 0) return detail.summary.games
+    for (const item of detail.items) {
+      if (item.pickRate && item.pickRate > 0 && item.games && item.games > 0) {
+        return Math.round(item.games / item.pickRate)
+      }
+    }
+    for (const trio of trios) {
+      if (trio.pickRate && trio.pickRate > 0 && trio.games > 0) {
+        return Math.round(trio.games / trio.pickRate)
+      }
+    }
+    return null
+  })()
+  const derivedPickRate = (games: number | null | undefined) => {
+    if (games == null || inferredHeroGames == null || inferredHeroGames <= 0 || games <= 0) {
+      return null
+    }
+    return games / inferredHeroGames
+  }
+
+  const featuredRows = detail.featuredItems?.length
+    ? detail.featuredItems
+    : featured.map((itemId) => ({
+        itemId,
+        path: `/item/${itemId}`,
+        name: null,
+        winRate: null,
+        games: null,
+        pickRate: null,
+        hexScore: null
+      }))
+  if (featuredRows.length) {
     itemBuilds.push({
       slot: 'starting',
-      options: featured.map((itemId) => ({
-        itemIds: [itemId],
-        performance: recommendation({ games: null, winRate: null })
+      options: featuredRows.map((item) => ({
+        itemIds: [item.itemId],
+        performance: recommendation({
+          games: item.games,
+          winRate: item.winRate,
+          pickRate: item.pickRate ?? derivedPickRate(item.games)
+        })
       }))
     })
   }
@@ -384,7 +429,10 @@ export function adaptHexdataDetails(
       slot: 'boots',
       options: detail.bootItems.slice(0, 6).map((item) => ({
         itemIds: [item.itemId],
-        performance: recommendation(item)
+        performance: recommendation({
+          ...item,
+          pickRate: item.pickRate ?? derivedPickRate(item.games)
+        })
       }))
     })
   }
@@ -397,7 +445,7 @@ export function adaptHexdataDetails(
         performance: recommendation({
           games: trio.games,
           winRate: trio.winRate,
-          pickRate: null
+          pickRate: trio.pickRate ?? derivedPickRate(trio.games)
         })
       }))
     })
@@ -406,7 +454,10 @@ export function adaptHexdataDetails(
       slot: 'core',
       options: detail.items.map((item) => ({
         itemIds: [item.itemId],
-        performance: recommendation(item)
+        performance: recommendation({
+          ...item,
+          pickRate: item.pickRate ?? derivedPickRate(item.games)
+        })
       }))
     })
   }

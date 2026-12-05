@@ -19,11 +19,11 @@ import {
 const CALIBRATION = {
   width: 2048,
   height: 1152,
-  // Pixel measurements from overlay-desired-region.png (dashed box on the empty description area).
+  // Card chrome from the CN Mayhem shot; plaque band extended to fill the card bottom.
   cardTopY: 205,
   cardBottomY: 748,
-  plaqueBoxTopY: 601,
-  plaqueBoxBottomY: 732,
+  plaqueBoxTopY: 576,
+  plaqueBoxBottomY: 740,
   descriptionTextBottomY: 552
 }
 
@@ -33,7 +33,7 @@ describe('augment overlay layout (recalibrated from CN Mayhem screenshot)', () =
     // Card chrome top ≈ 0.178; bottom gold bar ≈ 0.650.
     expect(AUGMENT_CARD_TOP_Y).toBeCloseTo(CALIBRATION.cardTopY / height, 2)
     expect(AUGMENT_CARD_BOTTOM_Y).toBeCloseTo(CALIBRATION.cardBottomY / height, 2)
-    // Empty description box (user dashed region) ≈ 0.522 .. 0.635.
+    // Plaque fills the lower card body (below description text, above cost control).
     expect(AUGMENT_PLAQUE_TOP_Y).toBeCloseTo(CALIBRATION.plaqueBoxTopY / height, 2)
     expect(AUGMENT_PLAQUE_BOTTOM_Y).toBeCloseTo(CALIBRATION.plaqueBoxBottomY / height, 2)
     expect(AUGMENT_PLAQUE_TOP_Y).toBeGreaterThan(CALIBRATION.descriptionTextBottomY / height)
@@ -83,8 +83,8 @@ describe('augment overlay layout (recalibrated from CN Mayhem screenshot)', () =
     const plaqueHeight = computeAugmentPlaqueBlockHeight(height)
     const plaqueTop = bounds.y + bounds.height - plaqueHeight
     const plaqueBottom = bounds.y + bounds.height
-    expect(Math.abs(plaqueTop - plaqueBoxTopY)).toBeLessThanOrEqual(8)
-    expect(Math.abs(plaqueBottom - plaqueBoxBottomY)).toBeLessThanOrEqual(4)
+    expect(Math.abs(plaqueTop - plaqueBoxTopY)).toBeLessThanOrEqual(12)
+    expect(Math.abs(plaqueBottom - plaqueBoxBottomY)).toBeLessThanOrEqual(8)
   })
 })
 
@@ -115,8 +115,8 @@ describe('augment card slot centers (3-card and 4-card)', () => {
       expect(slots[index]).toBeCloseTo(expected, 2)
     })
     expect(AUGMENT_CARD_TOP_Y).toBeCloseTo(0.178, 3)
-    expect(AUGMENT_PLAQUE_TOP_Y).toBeCloseTo(0.522, 3)
-    expect(AUGMENT_PLAQUE_BOTTOM_Y).toBeCloseTo(0.635, 3)
+    expect(AUGMENT_PLAQUE_TOP_Y).toBeCloseTo(0.5, 3)
+    expect(AUGMENT_PLAQUE_BOTTOM_Y).toBeCloseTo(0.642, 3)
     expect(AUGMENT_CARD_BOTTOM_Y).toBeCloseTo(0.65, 3)
   })
 

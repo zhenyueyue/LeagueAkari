@@ -9,7 +9,10 @@ export const MAYHEM_TRAP_MIN_GAMES = 200
  */
 export const MAYHEM_TRAP_WIN_RATE_GAP = 0.03
 
-const WIN_RATE_SOURCES = ['hexdata', 'arammeta', 'haidoubang', 'aramkit', 'qq101'] as const
+/** Overlay WR order. After Hexdata, prefer 海斗榜 over ARAMKit: same WR/items/spells
+ * plus official 海克斯联动 pair synergy the overlay plaques use. Single-source fallback
+ * (no merging). arammeta/qq101 stay as deeper fallbacks; never OP.GG ARAM for Mayhem WR. */
+const WIN_RATE_SOURCES = ['hexdata', 'haidoubang', 'aramkit', 'arammeta', 'qq101'] as const
 
 export type MayhemAugmentWinRateSource = (typeof WIN_RATE_SOURCES)[number]
 

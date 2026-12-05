@@ -19,6 +19,8 @@ augmentAdvisor:
     rerollSuggested: 建议刷新
     pairsWith: 可联动
     recommendedItems: 推荐装
+    pickRate: '欢迎度 {{rate}}'
+    rank: '第{{rank}}位'
     games_one: '{{count}} 场'
     games_other: '{{count}} 场'
   pool:

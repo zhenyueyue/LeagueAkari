@@ -595,11 +595,12 @@ export function provideOpgg(lockedSource: ChampionDataSourceId) {
         preferredSource.value,
         toChampionDataMode(mode.value)
       )
+      // Extra sources (Hexdata etc.) may omit the locked champion from the tier overview.
+      // Still allow the champion page when the source supports champion-summary.
       const hasChampionDetails =
         targetChampionId !== null &&
         targetChampionId !== undefined &&
-        capability?.features.includes('champion-summary') &&
-        overview.value?.sections.champions.some((item) => item.championId === targetChampionId)
+        Boolean(capability?.features.includes('champion-summary'))
 
       if (!hasChampionDetails) return
     }
@@ -620,44 +621,62 @@ export function provideOpgg(lockedSource: ChampionDataSourceId) {
     refresh()
   })
 
-  // sync game
+  // Champ-select + in-game: keep showing the current Mayhem champion page (not the tier list).
+  // Previously this only read champSelect.session, so entering InProgress cleared activeSession
+  // and closeSessionChampionTab() flipped the UI back to 英雄排行 while the champion tab remained.
+  const RETAIN_GAME_PHASES = new Set(['ChampSelect', 'GameStart', 'InProgress', 'Reconnect'])
+
   const activeSession = useStableComputed(() => {
-    if (!lcs.champSelect.session || !lcs.gameflow.session) {
+    const queue = lcs.gameflow.session?.gameData.queue
+    if (!queue) return null
+
+    const build = (championId: number, assignedPosition: string) => {
+      if (!championId || championId === -3) return null
+      const autoChampConfig = resolveAutoChampConfig({
+        championId,
+        gameMode: queue.gameMode,
+        queueType: queue.type,
+        assignedPosition
+      })
+      return {
+        championId,
+        assignedPosition,
+        gameMode: queue.gameMode,
+        hasAutoRunesConfig: autoChampConfig.hasRunesConfig,
+        hasAutoSpellsConfig: autoChampConfig.hasSummonerSpellsConfig
+      }
+    }
+
+    if (lcs.champSelect.session) {
+      const selfCellId = lcs.champSelect.session.localPlayerCellId
+      const self = lcs.champSelect.session.myTeam.find((p) => p.cellId === selfCellId)
+      const selfActionChampionId = lcs.champSelect.session.actions
+        .flat(1)
+        .find((a) => a.actorCellId === selfCellId && a.type === 'pick' && a.championId)?.championId
+      if (self) {
+        const championId = selfActionChampionId ?? self.championId
+        const fromSelect = build(championId, self.assignedPosition ?? '')
+        if (fromSelect) return fromSelect
+      }
+    }
+
+    const phase = lcs.gameflow.phase
+    if (!phase || !RETAIN_GAME_PHASES.has(phase) || phase === 'ChampSelect') {
       return null
     }
 
-    const selfCellId = lcs.champSelect.session.localPlayerCellId
-    const self = lcs.champSelect.session.myTeam.find((p) => p.cellId === selfCellId)
-    const selfActionChampionId = lcs.champSelect.session.actions
-      .flat(1)
-      .find((a) => a.actorCellId === selfCellId && a.type === 'pick' && a.championId)?.championId
-
-    if (!self) {
-      return null
-    }
-
-    const championId = selfActionChampionId ?? self.championId // 可能是 0
-
-    if (!championId) {
-      return null
-    }
-
-    // 避免和 auto champ config 冲突，优先按照那边的来
-    const queue = lcs.gameflow.session.gameData.queue
-    const autoChampConfig = resolveAutoChampConfig({
+    const game = lcs.gameflow.session?.gameData
+    const puuid = lcs.summoner.me?.puuid
+    if (!game || !puuid) return null
+    const isSelf = (player: { puuid: string }) => player.puuid === puuid
+    const self = game.teamOne?.find(isSelf) ?? game.teamTwo?.find(isSelf)
+    const selection = game.playerChampionSelections?.find(isSelf)
+    const championId =
+      selection && selection.championId > 0 ? selection.championId : (self?.championId ?? 0)
+    return build(
       championId,
-      gameMode: queue.gameMode,
-      queueType: queue.type,
-      assignedPosition: self.assignedPosition
-    })
-
-    return {
-      championId,
-      assignedPosition: self.assignedPosition,
-      gameMode: queue.gameMode,
-      hasAutoRunesConfig: autoChampConfig.hasRunesConfig,
-      hasAutoSpellsConfig: autoChampConfig.hasSummonerSpellsConfig
-    }
+      self?.selectedPosition?.toLowerCase() || ''
+    )
   })
 
   // Same as OP.GG / 101 `removeCurrentGamePage()`: auto-opened champion tabs close when the game ends.

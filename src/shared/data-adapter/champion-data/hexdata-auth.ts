@@ -146,6 +146,7 @@ function mapItem(row: Record<string, unknown>): HexdataItemRow | null {
     name: asText(row.itemName),
     winRate: asNumber(row.winRate),
     games: asNumber(row.games),
+    pickRate: asNumber(row.pickRate),
     hexScore: asNumber(row.hexScore)
   }
 }
@@ -292,7 +293,8 @@ export function hexdataDetailFromAuthenticatedHero(input: {
         itemIds: itemIds.slice(0, 3),
         games,
         wins,
-        winRate: winRate ?? (games > 0 ? wins / games : 0)
+        winRate: winRate ?? (games > 0 ? wins / games : 0),
+        pickRate: asNumber(row.pickRate)
       }
     ]
   })
@@ -338,6 +340,28 @@ export function hexdataDetailFromAuthenticatedHero(input: {
     input.summaryHero?.winRate ??
     null
 
+
+  const featuredItems: HexdataItemRow[] = []
+  const primary = asRecord(summaryData?.primaryItem)
+  if (primary) {
+    const mapped = mapItem(primary)
+    if (mapped) featuredItems.push(mapped)
+  }
+  for (const id of featuredItemIds) {
+    if (featuredItems.some((item) => item.itemId === id)) continue
+    const fromItems = items.find((item) => item.itemId === id)
+    if (fromItems) featuredItems.push(fromItems)
+    else featuredItems.push({
+      itemId: id,
+      path: `/item/${id}`,
+      name: null,
+      winRate: null,
+      games: null,
+      pickRate: null,
+      hexScore: null
+    })
+  }
+
   return {
     championId: input.championId,
     summary: input.summaryHero ?? {
@@ -354,6 +378,7 @@ export function hexdataDetailFromAuthenticatedHero(input: {
     augmentDeltas: deltas,
     augmentLabels: labels,
     featuredItemIds,
+    featuredItems,
     terminalItemTrios,
     bootItems,
     summonerSpells

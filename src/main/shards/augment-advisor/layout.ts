@@ -50,16 +50,17 @@ export const AUGMENT_CARD_TOP_Y = 0.178
 export const AUGMENT_CARD_BOTTOM_Y = 0.65
 
 /**
- * Top of the empty description area inside the card where the plaque should sit
- * (below the body text "获得…"). Measured ≈ 601/1152 ≈ 0.522.
+ * Top of the plaque area inside the card (below the body text "获得…").
+ * Recalibrated for fuller plaques: ≈ 0.500 (was 0.522 / 601px on 1152).
+ * Still below the description text bottom (~0.479) so name/body stay readable.
  */
-export const AUGMENT_PLAQUE_TOP_Y = 0.522
+export const AUGMENT_PLAQUE_TOP_Y = 0.5
 
 /**
- * Bottom of the plaque area (above the card's bottom gold bar / cost control).
- * Measured ≈ 732/1152 ≈ 0.635 from the dashed target box.
+ * Bottom of the plaque area, hugging the card frame above the C / cost control.
+ * Recalibrated ≈ 0.642 (was 0.635); card bottom remains 0.650.
  */
-export const AUGMENT_PLAQUE_BOTTOM_Y = 0.635
+export const AUGMENT_PLAQUE_BOTTOM_Y = 0.642
 
 /**
  * Room above the card top reserved for the status crest, in DIPs. Per-card plaques sit INSIDE the
@@ -147,7 +148,8 @@ export function computeAugmentOverlayBounds(display: {
  */
 export function computeAugmentPlaqueBlockHeight(clientHeight: number): number {
   const raw = Math.round(clientHeight * AUGMENT_PLAQUE_HEIGHT_Y)
-  return Math.max(96, Math.min(168, raw))
+  // Taller clamp so WR + HexScore + pick + synergy/items fit when filling the card bottom.
+  return Math.max(110, Math.min(220, raw))
 }
 
 /**

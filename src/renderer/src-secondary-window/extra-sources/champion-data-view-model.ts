@@ -369,10 +369,13 @@ export function toOpggMayhemAugmentsViewModel(
         performance:
           item.performanceScore ??
           (winRate === null ? 0 : winRate * 100),
-        popular:
-          details.metadata.source === 'opgg'
-            ? (item.popularity ?? item.performance.pickRate ?? 0)
-            : (item.popularity ?? item.performance.pickRate ?? 0) * 100,
+        popular: (() => {
+          const raw =
+            details.metadata.source === 'opgg'
+              ? (item.popularity ?? item.performance.pickRate ?? 0)
+              : (item.popularity ?? item.performance.pickRate ?? 0) * 100
+          return Number.isFinite(raw) ? Math.round(raw * 10) / 10 : 0
+        })(),
         winRate,
         deltaWinRate,
         hexScore: item.performanceScore,

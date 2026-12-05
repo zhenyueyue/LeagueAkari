@@ -16,6 +16,7 @@ augmentAdvisor:
     score: '{{score}} pts'
     rerollUpgrade: '↻ {{rate}} better'
     pairOwned: 'Synergy {{effect}}'
+    rerollSuggested: Reroll
     pairsWith: Pairs with
     recommendedItems: Items
     games_one: '{{count}} game'
@@ -51,6 +52,9 @@ augmentAdvisor:
     autoOcr:
       label: Windows Native OCR Auto-Scan
       description: Captures augment selection cards passively with built-in Windows OCR (requires borderless or windowed mode)
+    tencentLog:
+      label: 'CN server: Prefer Tencent Assistant Log'
+      description: On the CN (Tencent) server, reads offered and picked augments read-only from the local iCreate assistant log (%LOCALAPPDATA%\icreate-sdk\lol\iCreateLogs\main.log), which is more exact than OCR. Falls back to OCR automatically when the file is missing, cannot be decrypted or has an unknown format
     autoShow:
       label: Auto-Show Overlay on Offer Detection
       description: Automatically shows the transparent overlay when augment cards are detected

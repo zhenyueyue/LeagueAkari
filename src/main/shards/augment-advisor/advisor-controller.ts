@@ -5,15 +5,18 @@ import {
   type AugmentDetectionSource,
   type AugmentScreenBand,
   type OfferInput,
+  OfferStabilizer,
   type PairSynergyIndex,
   buildAugmentAdvisorResult,
   buildAugmentCatalog,
   buildPairSynergyIndex,
+  buildTencentAugmentKeyIndex,
   computeCardPairSynergy,
   countOcrColumns,
   inferPickedAugmentFromCursor,
   matchAugmentOffersFromOcrLines,
   normalizeAugmentText,
+  ocrColumnCenters,
   snapAnchorsToPrevious
 } from '@shared/data-adapter/augment-advisor'
 import {
@@ -29,6 +32,11 @@ import { formatError } from '@shared/utils/errors'
 
 import type { AugmentAdvisorMainContext } from './context'
 import type { AugmentOcrExecutor } from './ocr-executor'
+import {
+  TencentLogAugmentSource,
+  type TencentLogOffers,
+  type TencentLogPick
+} from './tencent-log/source'
 
 const LIVE_POLL_INTERVAL_MS = 2_000
 const OCR_ACTIVE_OFFER_INTERVAL_MS = 350
@@ -53,6 +61,8 @@ const PAIR_SYNERGY_BUDGET_MS = 1_500
 /** Normalized names of augments whose card should show the champion's recommended items. */
 const ITEM_AUGMENT_NAMES = new Set(['命运之武器', 'weaponofdestiny'])
 const MAX_RECOMMENDED_ITEMS = 3
+/** After the log reports a pick, ignore OCR while the selection panel animates away. */
+const LOG_PICK_OCR_SUPPRESS_MS = 1_500
 const ARENA_SOURCE_ORDER: readonly ChampionDataSourceId[] = ['opgg']
 
 const SELECTED_AUGMENT_KEYS = [
@@ -144,18 +154,43 @@ export class AugmentAdvisorController {
     captureBand: AugmentScreenBand | null
   } | null = null
 
+  /** Exact offers of the current round from the CN Tencent log; null when none / consumed. */
+  private _logOffers: TencentLogOffers | null = null
+  private _logPickSuppressUntil = 0
+  private readonly _tencentLog: TencentLogAugmentSource
+  private _tencentKeyIndex: {
+    source: unknown
+    resolve: (key: string) => number | null
+  } | null = null
+  /** Slot-level hysteresis for OCR reads (exact sources bypass it). */
+  private readonly _stabilizer = new OfferStabilizer<OfferInput>()
+
   private readonly _pairSynergyCache = new Map<number, Promise<PairSynergyIndex | null>>()
   private readonly _detailsBySourceCache = new Map<string, Promise<ChampionDataDetails | null>>()
   private readonly _overviewBySourceCache = new Map<string, Promise<ChampionDataOverview | null>>()
 
   constructor(
     private readonly _context: AugmentAdvisorMainContext,
-    private readonly _ocrExecutor: AugmentOcrExecutor
-  ) {}
+    private readonly _ocrExecutor: AugmentOcrExecutor,
+    tencentLog?: TencentLogAugmentSource
+  ) {
+    this._tencentLog =
+      tencentLog ??
+      new TencentLogAugmentSource({
+        logger: this._context.logger,
+        isEnabled: () => this._context.settings.enabled && this._context.settings.tencentLogEnabled,
+        getRegion: () => this._context.leagueClient.state?.auth?.region ?? null,
+        getPuuid: () => this._context.leagueClient.data.summoner.me?.puuid ?? null,
+        resolveKey: (key) => this._resolveTencentKey(key),
+        onOffers: (offers) => this._handleLogOffers(offers),
+        onPicked: (pick) => this._handleLogPick(pick)
+      })
+  }
 
   async start() {
     this._setupShortcuts()
     this._watchSettings()
+    this._watchTencentLog()
     await this._checkOcrAvailability()
     this._startPolling()
     this._startForegroundPolling()
@@ -171,6 +206,7 @@ export class AugmentAdvisorController {
       this._foregroundTimer = null
     }
     this._stopOcrLoop()
+    this._tencentLog.stop()
     this._context.keyboardShortcuts.unregisterByTargetId(this._scanShortcutTargetId)
     this._ocrExecutor.dispose()
   }
@@ -208,6 +244,8 @@ export class AugmentAdvisorController {
     this._lastOffers = null
     this._lastPublishedSignature = ''
     this._publishedAnchors = []
+    this._logOffers = null
+    this._stabilizer.reset()
     this._resetOfferMissTracking()
     this._context.state.setPreviewActive(false)
     this._context.state.setResult(null)
@@ -438,6 +476,9 @@ export class AugmentAdvisorController {
           this._lastPublishedSignature = ''
           this._publishedAnchors = []
           this._pollFailures = 0
+          this._logOffers = null
+          this._logPickSuppressUntil = 0
+          this._stabilizer.reset()
           this._resetOfferMissTracking()
           this._stopOcrLoop()
           this._ocrExecutor.resetFrameCache()
@@ -445,6 +486,115 @@ export class AugmentAdvisorController {
         }
       }
     )
+  }
+
+  /** The Tencent log source only runs during ARAM Mayhem games; it checks setting/region itself. */
+  private _watchTencentLog() {
+    this._context.mobxUtils.reaction(
+      () => this._context.settings.enabled && this._context.state.activeMode === 'aram_mayhem',
+      (active) => {
+        if (active) {
+          this._tencentLog.start()
+        } else {
+          this._tencentLog.stop()
+          this._logOffers = null
+        }
+      },
+      { fireImmediately: true }
+    )
+  }
+
+  private _resolveTencentKey(key: string): number | null {
+    const kiwi = this._context.extraAssets.gtimg.kiwiAugments
+    if (!this._tencentKeyIndex || this._tencentKeyIndex.source !== kiwi) {
+      this._tencentKeyIndex = { source: kiwi, resolve: buildTencentAugmentKeyIndex(kiwi) }
+    }
+    return this._tencentKeyIndex.resolve(key)
+  }
+
+  private _freshLogOffers(): TencentLogOffers | null {
+    if (!this._logOffers) return null
+    // Re-check freshness / health through the source (TTL, fallback after a failure).
+    const current = this._tencentLog.currentOffers
+    return current === this._logOffers ? current : null
+  }
+
+  /** New exact offers (a new round or a reroll) from the Tencent log. */
+  private _handleLogOffers(offers: TencentLogOffers | null) {
+    this._logOffers = offers
+    if (!offers || this._context.state.previewActive) return
+    this._logPickSuppressUntil = 0
+
+    const mode = this._context.state.activeMode
+    if (!mode) return
+    const showing = this._context.state.result
+    const ocrUsable =
+      this._context.settings.autoOcrEnabled &&
+      this._context.state.ocrAvailable &&
+      this._ocrExecutor.isSupported()
+
+    // Already showing this round (reroll) or no OCR to confirm the panel: publish right away.
+    // Otherwise let the next OCR pass confirm the panel is on screen, skipping the frame diff.
+    if ((showing && showing.offers.length) || !ocrUsable) {
+      void this._publishLogOffers(offers, mode, this._context.state.championId, [], [], null).catch(
+        (error) => this._context.state.setLastError(formatError(error))
+      )
+    } else {
+      this._ocrRetriesLeft = Math.max(this._ocrRetriesLeft, 2)
+    }
+  }
+
+  /** The Tencent log reported which slot was picked: exact, replaces the cursor guess. */
+  private _handleLogPick(pick: TencentLogPick) {
+    this._logOffers = null
+    if (this._context.state.previewActive) return
+    if (pick.augmentId !== null) {
+      this._commitAutoPickedAugment(pick.augmentId, 'Tencent log')
+    }
+    this._logPickSuppressUntil = Date.now() + LOG_PICK_OCR_SUPPRESS_MS
+    this._stabilizer.reset()
+    this._resetOfferMissTracking()
+    this._clearOffersOnly()
+  }
+
+  private async _publishLogOffers(
+    logOffers: TencentLogOffers,
+    mode: AugmentAdvisorMode,
+    championId: number | null,
+    ocrOffers: readonly OfferInput[],
+    columnCenters: readonly number[],
+    band: AugmentScreenBand | null
+  ) {
+    const ids = logOffers.augmentIds
+    const count = ids.length
+    const ocrAnchorById = new Map<number, number>()
+    for (const offer of ocrOffers) {
+      if (typeof offer.anchorX === 'number') ocrAnchorById.set(offer.augmentId, offer.anchorX)
+    }
+
+    // The log gives the cards, OCR only their position: matching column count first, then OCR
+    // matches of the same augments, then the current plaques, then an even split of the band.
+    let anchors: number[]
+    if (columnCenters.length === count) {
+      anchors = [...columnCenters]
+    } else if (ids.every((id) => ocrAnchorById.has(id))) {
+      anchors = ids.map((id) => ocrAnchorById.get(id)!)
+    } else if (this._publishedAnchors.length === count) {
+      anchors = [...this._publishedAnchors]
+    } else {
+      anchors = ids.map((_, index) => Number(((index + 0.5) / count).toFixed(4)))
+    }
+
+    const offers: OfferInput[] = ids.map((augmentId, slotIndex) => ({
+      slotIndex,
+      augmentId,
+      matchConfidence: 1,
+      anchorX: anchors[slotIndex] ?? null
+    }))
+    const captureBand =
+      band ?? this._context.state.result?.captureBand ?? this._lastOffers?.captureBand ?? null
+    this._stabilizer.reset()
+    await this._evaluateAndPublish(mode, championId, 'log', offers, captureBand)
   }
 
   private async _checkOcrAvailability() {
@@ -643,6 +793,8 @@ export class AugmentAdvisorController {
     isManualTrigger: boolean
   ): Promise<boolean> {
     if (!this._ocrExecutor.isSupported() || this._ocrScanning) return false
+    // The log just reported the pick: the closing panel must not be re-read as new offers.
+    if (!isManualTrigger && Date.now() < this._logPickSuppressUntil) return false
 
     this._ocrScanning = true
     this._context.state.setIsScanning(true)
@@ -705,6 +857,22 @@ export class AugmentAdvisorController {
       // shows 2+ text columns: a round where the other cards are unknown, rare or misread by the
       // OCR must not lose the whole overlay. Manual trigger accepts 1+ card.
       const columns = countOcrColumns(scan.lines)
+
+      // CN Tencent log offers are exact: OCR only confirms the panel is visible and places plaques.
+      const logOffers = this._freshLogOffers()
+      if (logOffers && (validOffers.length > 0 || columns >= 2)) {
+        this._resetOfferMissTracking()
+        await this._publishLogOffers(
+          logOffers,
+          mode,
+          championId,
+          validOffers,
+          ocrColumnCenters(scan.lines),
+          scan.bandRect
+        )
+        return true
+      }
+
       const accepted =
         isManualTrigger ||
         validOffers.length >= 2 ||
@@ -720,7 +888,14 @@ export class AugmentAdvisorController {
       }
 
       this._resetOfferMissTracking()
-      await this._evaluateAndPublish(mode, championId, 'ocr', validOffers, scan.bandRect)
+      // Slot-level hysteresis: keep briefly missed cards, confirm slot changes over two reads.
+      if (isManualTrigger || this._context.state.result?.detectionSource !== 'ocr') {
+        this._stabilizer.reset()
+      }
+      const stableOffers = this._stabilizer
+        .update(validOffers, Date.now())
+        .map((offer, slotIndex) => ({ ...offer, slotIndex }))
+      await this._evaluateAndPublish(mode, championId, 'ocr', stableOffers, scan.bandRect)
       return true
     } catch (error) {
       this._context.state.setLastError(formatError(error))
@@ -751,9 +926,14 @@ export class AugmentAdvisorController {
     wasRetry: boolean
   ) {
     const previous = this._context.state.result
-    if (previous && previous.detectionSource === 'ocr' && previous.offers.length) {
+    if (
+      previous &&
+      (previous.detectionSource === 'ocr' || previous.detectionSource === 'log') &&
+      previous.offers.length
+    ) {
       this._offerMissStreak++
-      if (this._offerMissStreak === 1) {
+      // While the Tencent log works the exact pick comes from it, not from the cursor position.
+      if (this._offerMissStreak === 1 && !this._tencentLog.healthy) {
         this._pendingPickedId = inferPickedAugmentFromCursor(
           previous.offers,
           scan.cursorBandX,
@@ -765,6 +945,9 @@ export class AugmentAdvisorController {
           this._commitAutoPickedAugment(this._pendingPickedId)
         }
         this._resetOfferMissTracking()
+        this._stabilizer.reset()
+        // The panel closed: the log offers of this round are used up.
+        this._logOffers = null
         this._clearOffersOnly()
       } else {
         this._ocrRetriesLeft = Math.max(this._ocrRetriesLeft, 1)
@@ -779,7 +962,7 @@ export class AugmentAdvisorController {
     }
   }
 
-  private _commitAutoPickedAugment(pickedId: number) {
+  private _commitAutoPickedAugment(pickedId: number, origin = 'card selection') {
     if (
       this._context.state.selectedAugmentIds.includes(pickedId) ||
       this._context.state.selectedAugmentIds.length >= MAX_AUTO_SELECTED_AUGMENTS
@@ -796,7 +979,7 @@ export class AugmentAdvisorController {
       ])
     ]
     this._context.state.setSelectedAugmentIds(merged)
-    this._context.logger.info(`Auto-recorded picked augment #${pickedId} from card selection`)
+    this._context.logger.info(`Auto-recorded picked augment #${pickedId} from ${origin}`)
   }
 
   private async _evaluateAndPublish(

@@ -257,6 +257,11 @@ function clusterOcrLines(lines: readonly OcrPositionedLine[]): OcrColumn[] {
   return clusters
 }
 
+/** Horizontal centers (0..1 of the band) of the text columns in a positioned OCR scan. */
+export function ocrColumnCenters(lines: readonly OcrPositionedLine[]): number[] {
+  return clusterOcrLines(lines).map((cluster) => Number(cluster.centerX.toFixed(4)))
+}
+
 /** Number of separate text columns (potential cards) in a positioned OCR scan. */
 export function countOcrColumns(lines: readonly OcrPositionedLine[]): number {
   return clusterOcrLines(lines).length

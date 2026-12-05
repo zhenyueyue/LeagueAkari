@@ -317,6 +317,23 @@ function decideRerollAdvice(cards: readonly AugmentRecommendationCard[]): Augmen
   return 'keep'
 }
 
+/** Score points a card must trail the remaining pool's mean by before a reroll is suggested. */
+export const REROLL_HINT_SCORE_MARGIN = 8
+/** Share of the scored remaining pool that must beat the card. */
+export const REROLL_HINT_MIN_UPGRADE_CHANCE = 0.5
+
+export function shouldSuggestReroll(
+  card: Pick<AugmentRecommendationCard, 'score' | 'recommended' | 'rerollUpgradeChance'>,
+  expectedRemainingScore: number | null
+): boolean {
+  if (card.recommended || card.score === null || expectedRemainingScore === null) return false
+  if (card.rerollUpgradeChance === null) return false
+  return (
+    card.score < expectedRemainingScore - REROLL_HINT_SCORE_MARGIN &&
+    card.rerollUpgradeChance >= REROLL_HINT_MIN_UPGRADE_CHANCE
+  )
+}
+
 function inferActiveRarity(
   offers: readonly OfferInput[],
   catalogById: Readonly<Record<number, AugmentCatalogEntry>>
@@ -452,6 +469,10 @@ function computePoolAndUpgradeChances(params: {
     }
     const betterCount = remainingScores.filter((score) => score > card.score! + 2).length
     card.rerollUpgradeChance = Number((betterCount / scoredRemaining).toFixed(3))
+  }
+
+  for (const card of cards) {
+    card.rerollSuggested = shouldSuggestReroll(card, expectedRemainingScore)
   }
 
   return {

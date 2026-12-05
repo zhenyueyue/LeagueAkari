@@ -16,6 +16,7 @@ augmentAdvisor:
     score: '{{score}} 分'
     rerollUpgrade: '↻ {{rate}} 变强'
     pairOwned: '联动 {{effect}}'
+    rerollSuggested: 建议刷新
     pairsWith: 可联动
     recommendedItems: 推荐装
     games_one: '{{count}} 场'
@@ -51,6 +52,9 @@ augmentAdvisor:
     autoOcr:
       label: 启用 Windows 原生 OCR 自动识别
       description: 通过非侵入式窗口截屏与系统自带 OCR 识别三选一海克斯卡片（需游戏处于无边框或窗口化模式）
+    tencentLog:
+      label: 国服：优先读取腾讯助手日志
+      description: 国服对局中只读读取本机 iCreate 助手日志（%LOCALAPPDATA%\icreate-sdk\lol\iCreateLogs\main.log）中的海克斯备选与选择结果，比 OCR 更准；文件不存在、无法解密或格式不认识时自动回退到 OCR
     autoShow:
       label: 识别到海克斯时自动弹出悬浮窗
       description: 检测到选卡界面时自动显示透明悬浮窗，选完后自动隐藏

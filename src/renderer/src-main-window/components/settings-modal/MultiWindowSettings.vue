@@ -297,6 +297,20 @@
           />
         </SettingsRow>
         <SettingsRow
+          setting-id="multi-window.augment-overlay.tencent-log"
+          :disabled="!aas.settings.enabled"
+          :label="t('augmentAdvisor.settings.tencentLog.label')"
+          :label-description="t('augmentAdvisor.settings.tencentLog.description')"
+          :label-width="400"
+        >
+          <NSwitch
+            size="small"
+            :disabled="!aas.settings.enabled"
+            :value="aas.settings.tencentLogEnabled"
+            @update:value="(val) => aa.setTencentLogEnabled(val)"
+          />
+        </SettingsRow>
+        <SettingsRow
           setting-id="multi-window.augment-overlay.auto-show"
           :disabled="!aas.settings.enabled"
           :label="t('augmentAdvisor.settings.autoShow.label')"

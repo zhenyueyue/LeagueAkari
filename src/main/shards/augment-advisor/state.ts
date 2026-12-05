@@ -4,6 +4,8 @@ import { makeAutoObservable, observableRef } from 'mobx'
 export class AugmentAdvisorSettings {
   enabled = true
   autoOcrEnabled = true
+  /** CN server: read offers/picks from the Tencent client-assistant log before OCR. */
+  tencentLogEnabled = true
   ocrPollIntervalMs = 2500
   autoShowOverlay = true
   scanShortcut: string | null = 'Alt+X'
@@ -14,6 +16,10 @@ export class AugmentAdvisorSettings {
 
   setAutoOcrEnabled(value: boolean) {
     this.autoOcrEnabled = value
+  }
+
+  setTencentLogEnabled(value: boolean) {
+    this.tencentLogEnabled = value
   }
 
   setOcrPollIntervalMs(value: number) {

@@ -232,3 +232,106 @@ describe('AugmentAdvisorController OCR round handling', () => {
     expect(championData.loadAugmentPairSynergy).toHaveBeenCalledWith(86)
   })
 })
+
+describe('AugmentAdvisorController Tencent log source', () => {
+  function withLog(scans: Array<Partial<AugmentOcrScanResult>>) {
+    const env = setup(scans)
+    const fake = {
+      healthy: true,
+      currentOffers: null as null | { keys: string[]; augmentIds: number[]; at: number },
+      start: vi.fn(),
+      stop: vi.fn()
+    }
+    ;(env.controller as any)._tencentLog = fake
+    env.state.setActiveMode('aram_mayhem')
+    env.state.setOcrAvailable(true)
+    const emitOffers = (augmentIds: number[]) => {
+      fake.currentOffers = { keys: augmentIds.map(String), augmentIds, at: Date.now() }
+      ;(env.controller as any)._handleLogOffers(fake.currentOffers)
+    }
+    const emitPick = (index: number) => {
+      const augmentId = fake.currentOffers?.augmentIds[index] ?? null
+      fake.currentOffers = null
+      ;(env.controller as any)._handleLogPick({ index, augmentId, at: Date.now() })
+    }
+    return { ...env, fake, emitOffers, emitPick }
+  }
+
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+  it('uses the exact log offers once OCR sees the panel, with OCR column positions', async () => {
+    const { state, run, emitOffers } = withLog([
+      {
+        lines: [
+          { text: '大力', centerX: 0.2, centerY: 0.5 },
+          { text: '???', centerX: 0.5, centerY: 0.5 },
+          { text: '###', centerX: 0.8, centerY: 0.5 }
+        ]
+      }
+    ])
+    emitOffers([1007, 3081, 2005])
+    expect(state.result).toBeNull() // waits for OCR to confirm the panel
+    expect(await run()).toBe(true)
+    expect(state.result?.detectionSource).toBe('log')
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
+    expect(state.result?.offers.map((o) => o.anchorX)).toEqual([0.2, 0.5, 0.8])
+  })
+
+  it('updates immediately on a logged reroll and records the logged pick', async () => {
+    const { state, run, emitOffers, emitPick } = withLog([{ lines: OFFER_LINES }])
+    emitOffers([1007, 3081, 2005])
+    await run()
+    emitOffers([1007, 3081, 2004])
+    await flush()
+    await flush()
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2004])
+
+    emitPick(1)
+    expect(state.selectedAugmentIds).toContain(3081)
+    expect(state.result).toBeNull()
+    // The closing panel is not re-read right after the pick.
+    expect(await run()).toBe(false)
+  })
+
+  it('falls back to OCR when there are no log offers', async () => {
+    const { state, run } = withLog([{ lines: OFFER_LINES }])
+    await run()
+    expect(state.result?.detectionSource).toBe('ocr')
+  })
+
+  it('does not guess the pick from the cursor while the log is healthy', async () => {
+    const { state, run, emitOffers } = withLog([
+      { lines: OFFER_LINES },
+      { lines: [], cursorBandX: 0.17, cursorScreenY: 0.5 },
+      { lines: [] }
+    ])
+    emitOffers([1007, 3081, 2005])
+    await run()
+    await run()
+    await run()
+    expect(state.result).toBeNull()
+    expect(state.selectedAugmentIds).toEqual([])
+  })
+})
+
+describe('AugmentAdvisorController OCR slot hysteresis', () => {
+  it('keeps a card one read missed and needs two reads to swap a slot', async () => {
+    const { state, run } = setup([
+      { lines: OFFER_LINES },
+      { lines: OFFER_LINES.filter((line) => line.text !== '灵巧') },
+      {
+        lines: [OFFER_LINES[0], OFFER_LINES[1], { text: '扳机炼狱', centerX: 0.83, centerY: 0.5 }]
+      },
+      { lines: [OFFER_LINES[0], OFFER_LINES[1], { text: '扳机炼狱', centerX: 0.83, centerY: 0.5 }] }
+    ])
+    await run()
+    const first = state.result!.offers.map((o) => o.augmentId)
+    expect(first).toHaveLength(3)
+    await run()
+    expect(state.result!.offers.map((o) => o.augmentId)).toEqual(first)
+    await run()
+    expect(state.result!.offers.map((o) => o.augmentId)).toEqual(first)
+    await run()
+    expect(state.result!.offers.map((o) => o.augmentId)).toContain(2005)
+  })
+})

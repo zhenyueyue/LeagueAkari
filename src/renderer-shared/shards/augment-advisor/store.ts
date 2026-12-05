@@ -6,6 +6,7 @@ export const useAugmentAdvisorStore = defineStore('shard:augment-advisor-rendere
   const settings = shallowReactive({
     enabled: true,
     autoOcrEnabled: true,
+    tencentLogEnabled: true,
     ocrPollIntervalMs: 2500,
     autoShowOverlay: true,
     scanShortcut: 'Alt+X' as string | null

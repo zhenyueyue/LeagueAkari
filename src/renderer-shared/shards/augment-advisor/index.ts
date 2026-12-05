@@ -33,6 +33,10 @@ export class AugmentAdvisorRenderer implements IAkariShardInitDispose {
     return this._settingUtils.set(MAIN_SHARD_NAMESPACE, 'autoOcrEnabled', value)
   }
 
+  setTencentLogEnabled(value: boolean) {
+    return this._settingUtils.set(MAIN_SHARD_NAMESPACE, 'tencentLogEnabled', value)
+  }
+
   setOcrPollIntervalMs(value: number) {
     return this._settingUtils.set(MAIN_SHARD_NAMESPACE, 'ocrPollIntervalMs', value)
   }

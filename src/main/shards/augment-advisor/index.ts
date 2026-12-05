@@ -48,6 +48,7 @@ export class AugmentAdvisorMain implements IAkariShardInitDispose {
       {
         enabled: { default: this.settings.enabled, schema: z.boolean() },
         autoOcrEnabled: { default: this.settings.autoOcrEnabled, schema: z.boolean() },
+        tencentLogEnabled: { default: this.settings.tencentLogEnabled, schema: z.boolean() },
         ocrPollIntervalMs: {
           default: this.settings.ocrPollIntervalMs,
           schema: z.number().int().min(1000).max(10000)
@@ -84,6 +85,7 @@ export class AugmentAdvisorMain implements IAkariShardInitDispose {
     this._mobxUtils.propSync(AugmentAdvisorMain.id, 'settings', this.settings, [
       'enabled',
       'autoOcrEnabled',
+      'tencentLogEnabled',
       'ocrPollIntervalMs',
       'autoShowOverlay',
       'scanShortcut'

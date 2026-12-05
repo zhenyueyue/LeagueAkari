@@ -225,7 +225,13 @@
                     </div>
 
                     <span
-                      v-if="card.ownedPairEffect != null"
+                      v-if="card.rerollSuggested"
+                      class="shrink-0 rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] leading-none font-bold text-amber-200 ring-1 ring-amber-300/50"
+                    >
+                      ↻ {{ t('augmentAdvisor.card.rerollSuggested') }}
+                    </span>
+                    <span
+                      v-else-if="card.ownedPairEffect != null"
                       class="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold ring-1"
                       :class="pairBadgeClass(card.ownedPairEffect)"
                     >
@@ -414,7 +420,10 @@
                     <div class="truncate text-sm font-bold text-white">
                       {{ resolveAugmentName(card) }}
                     </div>
-                    <div v-if="card.lowSample" class="text-[10px] text-slate-400">
+                    <div v-if="card.rerollSuggested" class="text-[10px] font-bold text-amber-200">
+                      ↻ {{ t('augmentAdvisor.card.rerollSuggested') }}
+                    </div>
+                    <div v-else-if="card.lowSample" class="text-[10px] text-slate-400">
                       {{ t('augmentAdvisor.card.lowSample') }}
                     </div>
                   </div>

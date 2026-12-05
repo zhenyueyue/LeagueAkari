@@ -4,7 +4,8 @@ export type AugmentAdvisorMode = 'aram_mayhem' | 'arena'
 
 export type AugmentGrade = 'S' | 'A' | 'B' | 'C' | 'D'
 
-export type AugmentDetectionSource = 'api' | 'ocr' | 'manual' | 'preview'
+/** `log`: exact offers read from the CN (Tencent) client-assistant log. */
+export type AugmentDetectionSource = 'api' | 'log' | 'ocr' | 'manual' | 'preview'
 
 export type AugmentRerollAdvice = 'keep' | 'consider' | 'recommended'
 
@@ -97,6 +98,11 @@ export interface AugmentRecommendationCard {
   tags: AugmentSynergyTag[]
   /** Probability (0..1) that rerolling this specific slot produces a strictly stronger augment. */
   rerollUpgradeChance: number | null
+  /**
+   * True when rerolling this slot is likely better: the card scores well below the mean score of
+   * the remaining pool and most remaining cards beat it. Never set for the recommended card.
+   */
+  rerollSuggested?: boolean
   /**
    * Real pair synergy for this champion (海斗榜), owned partners first, then the strongest other
    * partners. Undefined when no pair data was available (heuristic tags are used then).

@@ -57,3 +57,31 @@ export function buildAugmentCatalog(
     rarity: value.rarity ?? null
   }))
 }
+
+/**
+ * Index from Tencent augment keys (the kiwi `name_en`, e.g. `ARAM_BluntForce`, which is also what
+ * the CN client-assistant log writes) to augment ids. Keys shared by several ids are dropped so an
+ * ambiguous key can never pick the wrong card; lookups are exact first, then case-insensitive.
+ */
+export function buildTencentAugmentKeyIndex(
+  kiwiAugments: Iterable<KiwiAugmentLike> | null | undefined
+): (key: string) => number | null {
+  const exact = new Map<string, number | null>()
+  const folded = new Map<string, number | null>()
+  const add = (map: Map<string, number | null>, key: string, id: number) => {
+    const existing = map.get(key)
+    map.set(key, existing === undefined || existing === id ? id : null)
+  }
+  for (const augment of kiwiAugments ?? []) {
+    const key = augment.name_en?.trim()
+    if (!key || !Number.isInteger(augment.augmentID) || augment.augmentID <= 0) continue
+    add(exact, key, augment.augmentID)
+    add(folded, key.toLowerCase(), augment.augmentID)
+  }
+  return (key: string) => {
+    if (!key) return null
+    const hit = exact.get(key)
+    if (hit !== undefined) return hit
+    return folded.get(key.toLowerCase()) ?? null
+  }
+}

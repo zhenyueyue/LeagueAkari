@@ -533,13 +533,19 @@ export class AugmentAdvisorController {
       this._context.settings.autoOcrEnabled &&
       this._context.state.ocrAvailable &&
       this._ocrExecutor.isSupported()
+    const gameInFront = this._context.state.gameForeground === true
 
-    // Already showing this round (reroll) or no OCR to confirm the panel: publish right away.
-    // Otherwise let the next OCR pass confirm the panel is on screen, skipping the frame diff.
-    if ((showing && showing.offers.length) || !ocrUsable) {
+    // Publish as soon as we have exact ids when:
+    // - the overlay is already up (reroll), or
+    // - OCR cannot confirm the panel, or
+    // - the League window is already in front (the show/hide gate still hides the window when
+    //   it is not). Waiting for OCR on a static/misread band was a common "整轮不弹" cause.
+    if ((showing && showing.offers.length) || !ocrUsable || gameInFront) {
       void this._publishLogOffers(offers, mode, this._context.state.championId, [], [], null).catch(
         (error) => this._context.state.setLastError(formatError(error))
       )
+      // Still nudge OCR so plaque anchors can snap to measured columns when the band is readable.
+      if (ocrUsable) this._ocrRetriesLeft = Math.max(this._ocrRetriesLeft, 2)
     } else {
       this._ocrRetriesLeft = Math.max(this._ocrRetriesLeft, 2)
     }
@@ -868,9 +874,10 @@ export class AugmentAdvisorController {
       // OCR must not lose the whole overlay. Manual trigger accepts 1+ card.
       const columns = countOcrColumns(scan.lines)
 
-      // CN Tencent log offers are exact: OCR only confirms the panel is visible and places plaques.
+      // CN Tencent log offers are exact: publish them whenever this scan runs with the game in
+      // front (foreground already gated above). OCR only improves plaque anchors / names.
       const logOffers = this._freshLogOffers()
-      if (logOffers && (validOffers.length > 0 || columns >= 2)) {
+      if (logOffers) {
         this._resetOfferMissTracking()
         await this._publishLogOffers(
           logOffers,

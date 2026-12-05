@@ -249,14 +249,35 @@ export class TencentLogAugmentSource {
       }
       const ids = keys.map((key) => this._deps.resolveKey(key))
       const unknown = keys.filter((_, index) => ids[index] === null)
+      const knownIds = ids.filter((id): id is number => id !== null)
       if (unknown.length) {
         const fresh = unknown.filter((key) => !this._warnedKeys.has(key))
         fresh.forEach((key) => this._warnedKeys.add(key))
-        this._fallback('unknown-key', fresh.length ? fresh.join(',') : undefined)
+        if (fresh.length) {
+          this._deps.logger.warn(
+            knownIds.length
+              ? `Tencent augment log source: unknown-key (${fresh.join(',')}); publishing mapped slots and leaving the rest to OCR`
+              : `Tencent augment log source: unknown-key (${fresh.join(',')})`
+          )
+        }
+      }
+      if (!knownIds.length) {
+        // Nothing mapped: keep OCR as the only path for this round.
+        this._setStatus('unknown-key', unknown.join(','))
+        if (this._offers) {
+          this._offers = null
+          this._deps.onOffers(null)
+        }
         return
       }
       this._setStatus('active')
-      this._offers = { keys, augmentIds: ids as number[], at: decoded.at }
+      // Preserve left-to-right order of mapped keys only (unknown slots are skipped so OCR can
+      // still match the remaining card names without blocking the overlay).
+      this._offers = {
+        keys: keys.filter((_, index) => ids[index] !== null),
+        augmentIds: knownIds,
+        at: decoded.at
+      }
       this._deps.onOffers(this._offers)
       return
     }

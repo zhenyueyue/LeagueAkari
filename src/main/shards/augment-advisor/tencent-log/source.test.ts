@@ -126,10 +126,22 @@ describe('TencentLogAugmentSource', () => {
     expect(offers).not.toHaveBeenCalled()
   })
 
-  it('falls back for the round when an augment key is unknown', async () => {
+  it('publishes mapped slots when some augment keys are unknown', async () => {
     const { source, offers, logger } = setup()
     await source.poll()
     await appendFile(file, line(offersPayload(['ARAM_BluntForce', 'ARAM_SomethingNew'])))
+    await source.poll()
+    expect(source.status).toBe('active')
+    expect(offers).toHaveBeenCalledWith(
+      expect.objectContaining({ keys: ['ARAM_BluntForce'], augmentIds: [expect.any(Number)] })
+    )
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('ARAM_SomethingNew'))
+  })
+
+  it('falls back only when every augment key is unknown', async () => {
+    const { source, offers, logger } = setup()
+    await source.poll()
+    await appendFile(file, line(offersPayload(['ARAM_SomethingNew', 'ARAM_AlsoNew'])))
     await source.poll()
     expect(source.status).toBe('unknown-key')
     expect(offers).not.toHaveBeenCalled()

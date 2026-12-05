@@ -259,7 +259,7 @@ describe('AugmentAdvisorController Tencent log source', () => {
 
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-  it('uses the exact log offers once OCR sees the panel, with OCR column positions', async () => {
+  it('publishes exact log offers while the game is in front, then snaps anchors from OCR', async () => {
     const { state, run, emitOffers } = withLog([
       {
         lines: [
@@ -269,12 +269,23 @@ describe('AugmentAdvisorController Tencent log source', () => {
         ]
       }
     ])
+    state.setGameForeground(true)
     emitOffers([1007, 3081, 2005])
-    expect(state.result).toBeNull() // waits for OCR to confirm the panel
+    await flush()
+    await flush()
+    expect(state.result?.detectionSource).toBe('log')
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
     expect(await run()).toBe(true)
     expect(state.result?.detectionSource).toBe('log')
     expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
     expect(state.result?.offers.map((o) => o.anchorX)).toEqual([0.278, 0.5, 0.723])
+  })
+
+  it('still waits for OCR when the game is not in front yet', async () => {
+    const { state, emitOffers } = withLog([{ lines: OFFER_LINES }])
+    state.setGameForeground(false)
+    emitOffers([1007, 3081, 2005])
+    expect(state.result).toBeNull()
   })
 
   it('updates immediately on a logged reroll and records the logged pick', async () => {

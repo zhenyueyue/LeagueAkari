@@ -45,7 +45,6 @@ opgg:
       opgg: OP.GG
       qq101: 101
       aramkit: ARAMKit
-      arammeta: arammeta
       haidoubang: 海斗榜
       hexdata: Hexdata
     modes:
@@ -190,7 +189,6 @@ opgg:
     noVersionFound: 未找到版本
     dataUnavailable: 当前数据源不支持此模式或暂不可用
     dataRequestFailed: 无法下载英雄数据。请检查网络后重试。
-    cachedData: 最新数据下载失败，正在显示上次保存的 arammeta 数据。
     settings:
       sections:
         window: 窗口设置
@@ -207,11 +205,6 @@ opgg:
         defaultDescription: 用于默认显示的英雄数据与自动符文推荐。
         saveFailed: 保存数据源设置失败，请重试
       temporarilyUnavailable: 暂不可用
-      arammetaRoute:
-        label: arammeta 连接方式
-        description: arammeta.com 直连可以打开，走部分代理会失败。默认先直连，失败后再走应用代理。
-        directFirst: 先直连，再代理
-        proxyFirst: 先代理，再直连
       mayhemAugmentHint:
         label: 海克斯选择提示
         description: 进入海克斯大乱斗的选择界面时自动弹出，选完后隐藏。默认开启。窗口置顶时可以盖住无边框全屏；独占全屏仍会挡住它。

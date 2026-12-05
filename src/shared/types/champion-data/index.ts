@@ -23,6 +23,19 @@ export const CHAMPION_DATA_SOURCE_ORDER = [
 
 export type ChampionDataSourceId = (typeof CHAMPION_DATA_SOURCE_ORDER)[number]
 
+/**
+ * Sources shown as tabs in the secondary window. arammeta stays in
+ * CHAMPION_DATA_SOURCE_ORDER for overlay/advisor compatibility, but is not
+ * listed here so the window never opens or fetches that slow source.
+ */
+export const CHAMPION_DATA_SECONDARY_WINDOW_SOURCES = [
+  'opgg',
+  'qq101',
+  'aramkit',
+  'haidoubang',
+  'hexdata'
+] as const satisfies readonly ChampionDataSourceId[]
+
 export type FlashPosition = 'auto' | 'd' | 'f'
 
 export interface ChampionDataSourcePreferences {

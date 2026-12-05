@@ -39,7 +39,8 @@ const CHAMPION_DATA_SOURCE_HOME: Record<ChampionDataSourceId, string> = {
   qq101: 'https://101.qq.com',
   aramkit: 'https://aramkit.cn/zh-CN',
   arammeta: 'https://arammeta.com/zh-cn/',
-  haidoubang: 'https://haidoubang.com'
+  haidoubang: 'https://haidoubang.com',
+  hexdata: 'https://hexdata.com.cn'
 }
 
 export function championDataSourceHome(source: ChampionDataSourceId) {

@@ -80,26 +80,6 @@
             </NRadioGroup>
           </SettingsRow>
           <SettingsRow
-            :label="t('opgg.view.settings.arammetaRoute.label')"
-            :label-description="t('opgg.view.settings.arammetaRoute.description')"
-          >
-            <NRadioGroup
-              name="champion-data-arammeta-route"
-              size="small"
-              :value="arammetaRouteOrder"
-              @update:value="setArammetaRouteOrder"
-            >
-              <div class="flex flex-col gap-1">
-                <NRadio value="direct-first">{{
-                  t('opgg.view.settings.arammetaRoute.directFirst')
-                }}</NRadio>
-                <NRadio value="proxy-first">{{
-                  t('opgg.view.settings.arammetaRoute.proxyFirst')
-                }}</NRadio>
-              </div>
-            </NRadioGroup>
-          </SettingsRow>
-          <SettingsRow
             :label="t('opgg.view.settings.mayhemAugmentHint.label')"
             :label-description="t('opgg.view.settings.mayhemAugmentHint.description')"
           >
@@ -125,7 +105,6 @@ import { useSecondaryWindowStore } from '@renderer-shared/shards/window-manager/
 import { ChampionDataRenderer } from '@secondary-window/shards/champion-data'
 import { useChampionDataStore } from '@secondary-window/shards/champion-data/store'
 import type { ChampionDataAutomationSettings } from '@shared/shards/champion-data/automation'
-import type { ArammetaRouteOrder } from '@shared/http-api-axios-helper/arammeta'
 import type { FlashPosition } from '@shared/types/champion-data'
 import { ArrowBack } from '@vicons/ionicons5'
 import { useTranslation } from 'i18next-vue'
@@ -152,7 +131,6 @@ const store = useChampionDataStore()
 const message = useMessage()
 
 const flashPosition = computed(() => store.settings.flashPosition)
-const arammetaRouteOrder = computed(() => store.settings.arammetaRouteOrder)
 const mayhemAugmentHintEnabled = computed(() => store.settings.mayhemAugmentHintEnabled)
 const automation = computed(() => store.settings.automation)
 
@@ -161,14 +139,6 @@ const savingAutomation = ref(false)
 const setFlashPosition = async (value: FlashPosition) => {
   try {
     await controller.setFlashPosition(value)
-  } catch (error) {
-    message.error(String(error))
-  }
-}
-
-const setArammetaRouteOrder = async (value: ArammetaRouteOrder) => {
-  try {
-    await controller.setArammetaRouteOrder(value)
   } catch (error) {
     message.error(String(error))
   }

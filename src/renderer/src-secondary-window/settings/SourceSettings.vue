@@ -198,7 +198,6 @@ watch(
 const sourceBadge = (source: ChampionDataSourceId) => {
   if (source === 'qq101') return '101'
   if (source === 'aramkit') return 'AK'
-  if (source === 'arammeta') return 'AM'
   if (source === 'haidoubang') return '海'
   return ''
 }

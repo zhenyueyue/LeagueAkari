@@ -190,7 +190,7 @@ describe('QQ101 champion data loader', () => {
           store.qq101.enabled = enabled
         } else {
           store.settings.sourcePreferences = {
-            enabled: { opgg: true, qq101: enabled, aramkit: true, arammeta: true, haidoubang: true },
+            enabled: { opgg: true, qq101: enabled, aramkit: true, arammeta: true, haidoubang: true, hexdata: true },
             defaultSource: 'opgg'
           }
         }

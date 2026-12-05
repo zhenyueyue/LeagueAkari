@@ -1,13 +1,6 @@
 <template>
   <div class="relative flex flex-col px-2 pt-1 pb-2">
     <OpggTabAndFilters class="mb-1" />
-    <p
-      v-if="effectiveSource === 'arammeta' && overview?.metadata.cached"
-      class="mb-1 text-[11px] text-black/60 dark:text-white/60"
-    >
-      {{ t('opgg.view.cachedData') }}
-    </p>
-
     <NEmpty
       v-if="isDataUnavailable"
       class="flex min-h-0 flex-1 items-center justify-center"
@@ -44,5 +37,5 @@ import { useOpgg } from './context'
 import SessionChampions from './widgets/SessionChampions.vue'
 
 const { t } = useTranslation()
-const { currentTab, mode, isDataUnavailable, effectiveSource, fallbackReason, overview } = useOpgg()
+const { currentTab, mode, isDataUnavailable, fallbackReason } = useOpgg()
 </script>

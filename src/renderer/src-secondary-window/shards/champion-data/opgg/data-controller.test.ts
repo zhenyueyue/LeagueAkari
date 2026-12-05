@@ -712,7 +712,7 @@ describe('OP.GG renderer data flow', () => {
           useChampionDataStore().opgg.enabled = enabled
         } else {
           context.settings.sourcePreferences = {
-            enabled: { opgg: enabled, qq101: true, aramkit: true, arammeta: true, haidoubang: true },
+            enabled: { opgg: enabled, qq101: true, aramkit: true, arammeta: true, haidoubang: true, hexdata: true },
             defaultSource: 'qq101'
           }
         }

@@ -1,6 +1,7 @@
 import { createChampionDataAutomationSettings } from '@shared/shards/champion-data/automation'
 import { createChampionDataSourcePreferences } from '@shared/shards/champion-data/source-preferences'
 import {
+  CHAMPION_DATA_SECONDARY_WINDOW_SOURCES,
   CHAMPION_DATA_SOURCE_ORDER,
   type FlashPosition,
   type OpggChampionDataPreferences,
@@ -71,7 +72,10 @@ export const useChampionDataStore = defineStore('shard:champion-data-renderer', 
       { visible: boolean; enabled: boolean; canRequest: boolean }
     >
     for (const source of CHAMPION_DATA_SOURCE_ORDER) {
-      const visible = cloudEnabled(source)
+      // arammeta is too slow for the secondary window; keep the id for overlay use only.
+      const visible =
+        (CHAMPION_DATA_SECONDARY_WINDOW_SOURCES as readonly string[]).includes(source) &&
+        cloudEnabled(source)
       const enabled = settings.sourcePreferences.enabled[source]
       states[source] = {
         visible,

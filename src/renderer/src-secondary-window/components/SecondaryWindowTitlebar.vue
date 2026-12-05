@@ -167,7 +167,6 @@ import type { ChampionDataSourceOption } from '../sources/use-champion-data-sour
 
 const sourceBadge = (source: ChampionDataSourceId | 'activity') => {
   if (source === 'aramkit') return 'AK'
-  if (source === 'arammeta') return 'AM'
   if (source === 'haidoubang') return '海'
   if (source === 'hexdata') return 'Hx'
   return ''

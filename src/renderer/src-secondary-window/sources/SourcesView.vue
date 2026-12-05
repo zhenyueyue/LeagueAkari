@@ -45,11 +45,8 @@ import Qq101Tabs from '../qq101/Qq101Tabs.vue'
 
 const isExtraSource = (
   source: ChampionDataSourceId | null
-): source is 'aramkit' | 'arammeta' | 'haidoubang' | 'hexdata' =>
-  source === 'aramkit' ||
-  source === 'arammeta' ||
-  source === 'haidoubang' ||
-  source === 'hexdata'
+): source is 'aramkit' | 'haidoubang' | 'hexdata' =>
+  source === 'aramkit' || source === 'haidoubang' || source === 'hexdata'
 
 const props = defineProps<{
   activeSource: ChampionDataSourceId | null

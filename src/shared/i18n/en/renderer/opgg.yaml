@@ -45,7 +45,6 @@ opgg:
       opgg: OP.GG
       qq101: 101
       aramkit: ARAMKit
-      arammeta: arammeta
       haidoubang: 海斗榜
       hexdata: Hexdata
     modes:
@@ -190,7 +189,6 @@ opgg:
     noVersionFound: No version found
     dataUnavailable: The selected source does not support this mode or is unavailable
     dataRequestFailed: Could not download champion data. Check the network and try again.
-    cachedData: Showing saved arammeta data because the latest download failed.
     settings:
       sections:
         window: Window
@@ -207,11 +205,6 @@ opgg:
         defaultDescription: Used for the default champion data view and automatic rune recommendations.
         saveFailed: Failed to save data source settings. Please try again.
       temporarilyUnavailable: Temporarily unavailable
-      arammetaRoute:
-        label: arammeta connection
-        description: arammeta.com opens on a direct connection and fails through some proxies. Try direct first, then the app proxy.
-        directFirst: Direct, then proxy
-        proxyFirst: Proxy, then direct
       mayhemAugmentHint:
         label: Mayhem pick hint
         description: Show a pick hint when an ARAM Mayhem augment choice starts, then hide it. On by default. A pinned window can sit over borderless fullscreen; exclusive fullscreen still covers it.

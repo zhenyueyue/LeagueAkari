@@ -50,6 +50,6 @@ describe('champion data capabilities', () => {
       expect.arrayContaining(['champion-augments', 'item-builds'])
     )
     expect(supportsChampionDataFeature('hexdata', 'aram_mayhem', 'ability-builds')).toBe(false)
-    expect(supportsChampionDataFeature('hexdata', 'aram_mayhem', 'summoner-spells')).toBe(false)
+    expect(supportsChampionDataFeature('hexdata', 'aram_mayhem', 'summoner-spells')).toBe(true)
   })
 })

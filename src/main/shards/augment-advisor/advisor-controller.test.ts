@@ -64,7 +64,7 @@ function setup(scans: Array<Partial<AugmentOcrScanResult>>, championData?: unkno
       }
     },
     championData: championData ?? {
-      settings: { preferredSource: 'arammeta' },
+      settings: { preferredSource: 'arammeta', hexdataSessionCookie: '' },
       state: { availability: { sources: {} } }
     }
   }
@@ -198,7 +198,7 @@ describe('AugmentAdvisorController OCR round handling', () => {
       }
     }
     const championData = {
-      settings: { preferredSource: 'arammeta' },
+      settings: { preferredSource: 'arammeta', hexdataSessionCookie: '' },
       state: {
         availability: { sources: { arammeta: { enabled: true }, haidoubang: { enabled: true } } }
       },
@@ -229,7 +229,10 @@ describe('AugmentAdvisorController OCR round handling', () => {
 
     const destiny = state.result!.offers.find((o) => o.augmentId === 3081)!
     expect(destiny.recommendedItemIds).toEqual([6631, 3046, 3031])
-    expect(championData.loadAugmentPairSynergy).toHaveBeenCalledWith(86)
+    expect(championData.loadAugmentPairSynergy).toHaveBeenCalledWith(
+      86,
+      expect.objectContaining({ augmentIds: expect.any(Array) })
+    )
   })
 })
 

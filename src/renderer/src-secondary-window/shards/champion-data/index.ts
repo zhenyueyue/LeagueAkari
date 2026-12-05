@@ -82,6 +82,14 @@ export class ChampionDataRenderer implements IAkariShardInitDispose {
     return this.context.ipc.call(CHAMPION_DATA_MAIN_NAMESPACE, 'setArammetaRouteOrder', order)
   }
 
+  setHexdataSessionCookie(cookie: string) {
+    return this.context.ipc.call(
+      CHAMPION_DATA_MAIN_NAMESPACE,
+      'setHexdataSessionCookie',
+      cookie
+    )
+  }
+
   setMayhemAugmentHintEnabled(enabled: boolean) {
     return this.context.ipc.call(
       CHAMPION_DATA_MAIN_NAMESPACE,

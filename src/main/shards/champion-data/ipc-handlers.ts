@@ -95,6 +95,10 @@ export class ChampionDataIpcHandlers {
     this._ipc.onCall(namespace, 'setMayhemAugmentHintEnabled', async (_, enabled: boolean) => {
       await settingService.set('mayhemAugmentHintEnabled', enabled)
     })
+    this._ipc.onCall(namespace, 'setHexdataSessionCookie', async (_, cookie: string) => {
+      const value = typeof cookie === 'string' ? cookie.trim() : ''
+      await settingService.set('hexdataSessionCookie', value)
+    })
   }
 
   dispose() {

@@ -89,6 +89,41 @@
               @update:value="setMayhemAugmentHintEnabled"
             />
           </SettingsRow>
+          <SettingsRow
+            :label="t('opgg.view.settings.hexdataCookie.label')"
+            :label-description="t('opgg.view.settings.hexdataCookie.description')"
+            align="start"
+          >
+            <div class="flex w-full max-w-md flex-col gap-2">
+              <NInput
+                type="password"
+                show-password-on="click"
+                size="small"
+                :value="hexdataCookieDraft"
+                :placeholder="t('opgg.view.settings.hexdataCookie.placeholder')"
+                :disabled="savingHexdataCookie"
+                @update:value="hexdataCookieDraft = $event"
+              />
+              <div class="flex gap-2">
+                <NButton
+                  size="tiny"
+                  type="primary"
+                  :loading="savingHexdataCookie"
+                  :disabled="hexdataCookieDraft === hexdataSessionCookie"
+                  @click="saveHexdataCookie"
+                >
+                  {{ t('opgg.view.settings.hexdataCookie.save') }}
+                </NButton>
+                <NButton
+                  size="tiny"
+                  :disabled="savingHexdataCookie || (!hexdataSessionCookie && !hexdataCookieDraft)"
+                  @click="clearHexdataCookie"
+                >
+                  {{ t('opgg.view.settings.hexdataCookie.clear') }}
+                </NButton>
+              </div>
+            </div>
+          </SettingsRow>
         </SettingsSection>
       </div>
     </NScrollbar>
@@ -111,6 +146,7 @@ import { useTranslation } from 'i18next-vue'
 import {
   NButton,
   NIcon,
+  NInput,
   NRadio,
   NRadioGroup,
   NScrollbar,
@@ -118,7 +154,7 @@ import {
   NTooltip,
   useMessage
 } from 'naive-ui'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import SourceSettings from './SourceSettings.vue'
@@ -132,9 +168,16 @@ const message = useMessage()
 
 const flashPosition = computed(() => store.settings.flashPosition)
 const mayhemAugmentHintEnabled = computed(() => store.settings.mayhemAugmentHintEnabled)
+const hexdataSessionCookie = computed(() => store.settings.hexdataSessionCookie)
 const automation = computed(() => store.settings.automation)
 
 const savingAutomation = ref(false)
+const savingHexdataCookie = ref(false)
+const hexdataCookieDraft = ref(hexdataSessionCookie.value)
+
+watch(hexdataSessionCookie, (value) => {
+  hexdataCookieDraft.value = value
+})
 
 const setFlashPosition = async (value: FlashPosition) => {
   try {
@@ -150,6 +193,23 @@ const setMayhemAugmentHintEnabled = async (value: boolean) => {
   } catch (error) {
     message.error(String(error))
   }
+}
+
+const saveHexdataCookie = async () => {
+  savingHexdataCookie.value = true
+  try {
+    await controller.setHexdataSessionCookie(hexdataCookieDraft.value)
+    message.success(() => t('opgg.view.settings.hexdataCookie.saved'))
+  } catch (error) {
+    message.error(String(error))
+  } finally {
+    savingHexdataCookie.value = false
+  }
+}
+
+const clearHexdataCookie = async () => {
+  hexdataCookieDraft.value = ''
+  await saveHexdataCookie()
 }
 
 const saveAutomation = async (value: ChampionDataAutomationSettings) => {

@@ -41,7 +41,8 @@ export const useChampionDataStore = defineStore('shard:champion-data-renderer', 
       tier: 255
     } as Qq101ChampionDataPreferences,
     arammetaRouteOrder: 'direct-first' as ArammetaRouteOrder,
-    mayhemAugmentHintEnabled: true
+    mayhemAugmentHintEnabled: true,
+    hexdataSessionCookie: ''
   })
 
   // Only cloud availability is synced from the main process.

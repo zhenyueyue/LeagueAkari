@@ -32,6 +32,8 @@ export class ChampionDataSettings {
   }
   arammetaRouteOrder: ArammetaRouteOrder = 'direct-first'
   mayhemAugmentHintEnabled = true
+  /** Browser Cookie header for Hexdata account API; local only, never defaulted. */
+  hexdataSessionCookie = ''
 
   get preferredSource(): ChampionDataSourceId {
     return this.sourcePreferences.defaultSource ?? 'opgg'

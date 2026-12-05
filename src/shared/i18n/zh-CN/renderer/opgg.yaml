@@ -211,6 +211,13 @@ opgg:
       mayhemAugmentHint:
         label: 当前已选海克斯
         description: 在副窗口顶部显示本局已选海克斯（来自腾讯日志 / 顾问记录 / 手动标记）。不再用推荐列表顶替，也不会再为此强制弹出窗口。
+      hexdataCookie:
+        label: Hexdata Cookie
+        description: 粘贴浏览器里 hexdata.com.cn 的 Cookie（仅保存在本机，不会上传或写入安装包）。填入后可加载官方 HexScore、精选装备、鞋子胜率和召唤师技能。
+        placeholder: 例如 hexbox_session=…; hexpage=…
+        save: 保存
+        clear: 清除
+        saved: 已保存 Hexdata Cookie
       flashPosition:
         label: 闪现位置偏好
         options:

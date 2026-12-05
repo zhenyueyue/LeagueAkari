@@ -88,6 +88,7 @@ export class ChampionDataMain implements IAkariShardInitDispose {
   private readonly _service: ChampionDataServiceController
   private readonly _augmentOffers: MayhemAugmentOfferController
   private readonly _haidoubangApi: HaidoubangHttpApiAxiosHelper
+  private readonly _hexdataApi: HexdataHttpApiAxiosHelper
 
   constructor(
     private readonly _network: NetworkMain,
@@ -131,6 +132,10 @@ export class ChampionDataMain implements IAkariShardInitDispose {
         mayhemAugmentHintEnabled: {
           default: this.settings.mayhemAugmentHintEnabled,
           schema: z.boolean()
+        },
+        hexdataSessionCookie: {
+          default: this.settings.hexdataSessionCookie,
+          schema: z.string().max(8192)
         }
       },
       this.settings
@@ -180,7 +185,7 @@ export class ChampionDataMain implements IAkariShardInitDispose {
         }
       })
     )
-    const hexdataApi = new HexdataHttpApiAxiosHelper(
+    this._hexdataApi = new HexdataHttpApiAxiosHelper(
       this._createHttpClient({
         timeout: 15_000,
         headers: {
@@ -188,7 +193,8 @@ export class ChampionDataMain implements IAkariShardInitDispose {
           Referer: 'https://hexdata.com.cn/',
           'User-Agent': 'LeagueAkari'
         }
-      })
+      }),
+      () => this.settings.hexdataSessionCookie
     )
     const arammetaApi = new ArammetaHttpApiAxiosHelper(
       { direct: arammetaDirectClient, proxy: arammetaProxyClient },
@@ -204,7 +210,7 @@ export class ChampionDataMain implements IAkariShardInitDispose {
       aramkitApi,
       arammetaApi,
       haidoubangApi,
-      hexdataApi
+      this._hexdataApi
     )
 
     this._context = {
@@ -243,7 +249,8 @@ export class ChampionDataMain implements IAkariShardInitDispose {
       'opggPreferences',
       'qq101Preferences',
       'arammetaRouteOrder',
-      'mayhemAugmentHintEnabled'
+      'mayhemAugmentHintEnabled',
+      'hexdataSessionCookie'
     ])
     this._mobxUtils.propSync(CHAMPION_DATA_OPGG_NAMESPACE, 'state', this.opgg, ['enabled'])
     this._mobxUtils.propSync(ChampionDataMain.id + '/qq101', 'state', this.qq101, ['enabled'])
@@ -255,6 +262,11 @@ export class ChampionDataMain implements IAkariShardInitDispose {
     ])
 
     this._watchFeatureGates()
+
+    this._mobxUtils.reaction(
+      () => this.settings.hexdataSessionCookie,
+      () => this._hexdataApi.clearCaches()
+    )
 
     this._ipcHandlers.register()
     this._protocolController.register()
@@ -283,10 +295,42 @@ export class ChampionDataMain implements IAkariShardInitDispose {
   }
 
   /**
-   * 海斗榜 per-champion augment pair synergy (海克斯联动) for the latest patch, or null when that
-   * patch has no pair-synergy snapshot.
+   * Prefer Hexdata authenticated augment-pair interactions when a local session cookie is set and
+   * `augmentIds` are provided; otherwise fall back to 海斗榜 per-champion 海克斯联动.
+   * Never logs cookie values.
    */
-  loadAugmentPairSynergy(championId: number, options: { signal?: AbortSignal } = {}) {
+  async loadAugmentPairSynergy(
+    championId: number,
+    options: { signal?: AbortSignal; augmentIds?: number[] } = {}
+  ) {
+    const augmentIds = [...new Set((options.augmentIds ?? []).filter((id) => id > 0))].slice(0, 24)
+    if (this._hexdataApi.hasSessionCookie() && augmentIds.length) {
+      try {
+        const lists = await Promise.all(
+          augmentIds.map((id) =>
+            this._hexdataApi.getAugmentPairs(id, { signal: options.signal }).catch(() => [])
+          )
+        )
+        const seen = new Set<string>()
+        const pairs = lists.flat().filter((pair) => {
+          const key = `${pair.augmentA}:${pair.augmentB}`
+          if (seen.has(key)) return false
+          seen.add(key)
+          return true
+        })
+        if (pairs.length) {
+          return {
+            patch: 'hexdata',
+            championId,
+            method: 'hexdata-interaction',
+            pairs
+          }
+        }
+      } catch (error) {
+        // Fall through to 海斗榜; cookie/network issues must not block the overlay.
+        if (options.signal?.aborted) throw error
+      }
+    }
     return this._haidoubangApi.getPairSynergy(undefined, championId, options)
   }
 

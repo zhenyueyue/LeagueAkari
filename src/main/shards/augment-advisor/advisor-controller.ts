@@ -1203,31 +1203,42 @@ export class AugmentAdvisorController {
     return [...ids]
   }
 
-  private _loadPairSynergy(championId: number): Promise<PairSynergyIndex | null> {
-    const cached = this._pairSynergyCache.get(championId)
-    if (cached) return cached
+  private _loadPairSynergy(
+    championId: number,
+    augmentIds: number[]
+  ): Promise<PairSynergyIndex | null> {
+    const useHexdata =
+      this._context.championData.settings.hexdataSessionCookie.trim().length > 0 &&
+      this._context.championData.state.availability.sources.hexdata?.enabled !== false
+    // Hexdata pairs are offer-scoped; only cache the champion-scoped 海斗榜 fallback.
+    if (!useHexdata) {
+      const cached = this._pairSynergyCache.get(championId)
+      if (cached) return cached
+    }
 
     const promise = this._context.championData
-      .loadAugmentPairSynergy(championId)
+      .loadAugmentPairSynergy(championId, { augmentIds })
       .then((table) => (table?.pairs.length ? buildPairSynergyIndex(table.pairs) : null))
       .catch((error) => {
         this._context.logger.warn(
-          `Failed to load 海斗榜 augment pair synergy for ${championId}`,
+          `Failed to load augment pair synergy for ${championId}`,
           formatError(error)
         )
         return null
       })
       .then((index) => {
-        if (!index) this._pairSynergyCache.delete(championId)
+        if (!useHexdata) {
+          if (!index) this._pairSynergyCache.delete(championId)
+        }
         return index
       })
 
-    this._pairSynergyCache.set(championId, promise)
+    if (!useHexdata) this._pairSynergyCache.set(championId, promise)
     return promise
   }
 
   /**
-   * Adds real 海克斯联动 data (海斗榜 per-champion pair synergy) to every offer, scored against the
+   * Adds real 海克斯联动 data (Hexdata interactions when cookie set, else 海斗榜) to every offer, scored against the
    * augments the player already owns, and recommended core items to item-granting augments such as
    * 命运之武器. Without data nothing is attached and the scorer keeps its previous behavior.
    */
@@ -1239,20 +1250,29 @@ export class AugmentAdvisorController {
     catalog: readonly AugmentCatalogEntry[],
     catalogById: Readonly<Record<number, AugmentCatalogEntry>>
   ) {
-    const pairEnabled =
-      mode === 'aram_mayhem' &&
-      championId !== null &&
-      this._context.championData.state.availability.sources.haidoubang?.enabled !== false
-    const pairIndex = pairEnabled
-      ? await this._withinBudget(
-          this._loadPairSynergy(championId!),
-          Date.now() + PAIR_SYNERGY_BUDGET_MS
-        )
-      : null
-
     const ownedGroups = this._context.state.selectedAugmentIds.map((id) =>
       this._collectCandidateIds({ slotIndex: -1, augmentId: id }, catalog, catalogById)
     )
+
+    const pairAugmentIds = [
+      ...new Set([
+        ...offers.flatMap((offer) => this._collectCandidateIds(offer, catalog, catalogById)),
+        ...ownedGroups.flat()
+      ])
+    ]
+
+    const pairEnabled =
+      mode === 'aram_mayhem' &&
+      championId !== null &&
+      (this._context.championData.state.availability.sources.haidoubang?.enabled !== false ||
+        (this._context.championData.settings.hexdataSessionCookie.trim().length > 0 &&
+          this._context.championData.state.availability.sources.hexdata?.enabled !== false))
+    const pairIndex = pairEnabled
+      ? await this._withinBudget(
+          this._loadPairSynergy(championId!, pairAugmentIds),
+          Date.now() + PAIR_SYNERGY_BUDGET_MS
+        )
+      : null
 
     const itemSource = allDetails.find((entry) =>
       entry.details.sections.itemBuilds?.some(

@@ -151,7 +151,8 @@ export const CHAMPION_DATA_CAPABILITIES: Readonly<
         'champion-summary',
         'champion-augments',
         'augment-overview',
-        'item-builds'
+        'item-builds',
+        'summoner-spells'
       ]
     }
   ]

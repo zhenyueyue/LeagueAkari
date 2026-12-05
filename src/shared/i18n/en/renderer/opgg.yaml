@@ -211,6 +211,13 @@ opgg:
       mayhemAugmentHint:
         label: Picked hexes
         description: Show already-picked hexes at the top of the secondary window (Tencent log / advisor / manual toggles). No longer substitutes a recommendation list, and no longer force-opens the window for it.
+      hexdataCookie:
+        label: Hexdata Cookie
+        description: Paste your hexdata.com.cn browser Cookie string. It is stored only on this computer (never shipped in the app). With it, LeagueAkari can load official HexScore, featured items, boots, and summoner spells.
+        placeholder: e.g. hexbox_session=…; hexpage=…
+        save: Save
+        clear: Clear
+        saved: Hexdata Cookie saved
       flashPosition:
         label: Flash Position Preference
         options:

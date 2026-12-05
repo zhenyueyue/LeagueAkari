@@ -1,0 +1,113 @@
+{
+  "access": "full",
+  "data": {
+    "schemaVersion": "hexdata-augment-pairs-v3",
+    "reportPatch": "16.23",
+    "augmentId": "1058",
+    "significantHigh": [
+      {
+        "partnerAugmentId": "1029",
+        "games": 1142647,
+        "wins": 653104,
+        "heroCount": 127,
+        "winRate": 0.571571,
+        "expectedWinRate": 0.490221,
+        "interactionWinRate": 0.08135,
+        "interactionConfidenceLow": 0.080289,
+        "interactionConfidenceHigh": 0.082411,
+        "pValue": 0,
+        "qValue": 0,
+        "evidence": "supported"
+      },
+      {
+        "partnerAugmentId": "1019",
+        "games": 376261,
+        "wins": 203315,
+        "heroCount": 77,
+        "winRate": 0.540356,
+        "expectedWinRate": 0.515816,
+        "interactionWinRate": 0.02454,
+        "interactionConfidenceLow": 0.022767,
+        "interactionConfidenceHigh": 0.026313,
+        "pValue": 0,
+        "qValue": 0,
+        "evidence": "supported"
+      },
+      {
+        "partnerAugmentId": "2100",
+        "games": 210923,
+        "wins": 109760,
+        "heroCount": 126,
+        "winRate": 0.520379,
+        "expectedWinRate": 0.497348,
+        "interactionWinRate": 0.023032,
+        "interactionConfidenceLow": 0.020752,
+        "interactionConfidenceHigh": 0.025311,
+        "pValue": 0,
+        "qValue": 0,
+        "evidence": "supported"
+      }
+    ],
+    "significantLow": [
+      {
+        "partnerAugmentId": "2018",
+        "games": 255611,
+        "wins": 117269,
+        "heroCount": 118,
+        "winRate": 0.458779,
+        "expectedWinRate": 0.478598,
+        "interactionWinRate": -0.019819,
+        "interactionConfidenceLow": -0.02188,
+        "interactionConfidenceHigh": -0.017758,
+        "pValue": 0,
+        "qValue": 0,
+        "evidence": "supported"
+      },
+      {
+        "partnerAugmentId": "2005",
+        "games": 189928,
+        "wins": 91076,
+        "heroCount": 134,
+        "winRate": 0.479529,
+        "expectedWinRate": 0.498909,
+        "interactionWinRate": -0.01938,
+        "interactionConfidenceLow": -0.021755,
+        "interactionConfidenceHigh": -0.017005,
+        "pValue": 0,
+        "qValue": 0,
+        "evidence": "supported"
+      }
+    ],
+    "commonTraps": [
+      {
+        "partnerAugmentId": "2141",
+        "games": 346867,
+        "wins": 194962,
+        "heroCount": 87,
+        "winRate": 0.562066,
+        "expectedWinRate": 0.579232,
+        "interactionWinRate": -0.017166,
+        "interactionConfidenceLow": -0.018913,
+        "interactionConfidenceHigh": -0.015419,
+        "pValue": 0,
+        "qValue": 0,
+        "evidence": "supported"
+      },
+      {
+        "partnerAugmentId": "1349",
+        "games": 319643,
+        "wins": 164694,
+        "heroCount": 148,
+        "winRate": 0.515244,
+        "expectedWinRate": 0.528052,
+        "interactionWinRate": -0.012808,
+        "interactionConfidenceLow": -0.01467,
+        "interactionConfidenceHigh": -0.010947,
+        "pValue": 0,
+        "qValue": 0,
+        "evidence": "supported"
+      }
+    ],
+    "counteredBy": []
+  }
+}

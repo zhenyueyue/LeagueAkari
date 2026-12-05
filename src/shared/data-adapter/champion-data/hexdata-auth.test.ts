@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+
+import fullFixture from './__fixtures__/hexdata-hero-157-full.json'
+import summaryFixture from './__fixtures__/hexdata-hero-157-summary.json'
+import formulaFixture from './__fixtures__/hexdata-hero-formula-157.json'
+import pairsFixture from './__fixtures__/hexdata-augment-pairs-1058.json'
+import { adaptHexdataDetails } from './hexdata'
+import {
+  hexdataDetailFromAuthenticatedHero,
+  parseHexdataAccountEnvelope,
+  parseHexdataAugmentPairs,
+  parseHexdataFormulaBuild
+} from './hexdata-auth'
+
+describe('hexdata authenticated account API parsers', () => {
+  it('reads access envelopes without leaking secrets', () => {
+    const envelope = parseHexdataAccountEnvelope(fullFixture)
+    expect(envelope?.access).toBe('full')
+    expect(JSON.stringify(fullFixture).toLowerCase()).not.toMatch(/hexbox_session|bearer|cookie=/)
+  })
+
+  it('maps official HexScore, boots, featured formula items, and summoner spells', () => {
+    const detail = hexdataDetailFromAuthenticatedHero({
+      championId: 157,
+      full: fullFixture,
+      summary: summaryFixture,
+      formula: formulaFixture
+    })
+    expect(detail).not.toBeNull()
+    expect(detail!.augments[0].hexScore).toBeGreaterThan(90)
+    expect(detail!.bootItems?.length).toBeGreaterThan(0)
+    expect(detail!.featuredItemIds?.length).toBeGreaterThan(0)
+    expect(detail!.summonerSpells?.length).toBeGreaterThan(0)
+
+    const adapted = adaptHexdataDetails(detail!, {
+      patch: '16.23',
+      dataDate: '2026-12-05',
+      buildId: null,
+      attribution: 'Hexdata',
+      site: 'https://hexdata.com.cn'
+    })
+    expect(adapted.sections.augments?.[0].performanceScore).toBe(detail!.augments[0].hexScore)
+    expect(adapted.sections.itemBuilds?.some((slot) => slot.slot === 'boots')).toBe(true)
+    expect(adapted.sections.itemBuilds?.some((slot) => slot.slot === 'starting')).toBe(true)
+    expect(adapted.sections.summonerSpells?.[0].spellIds.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('parses formula builds and augment-pair interactions', () => {
+    const formula = parseHexdataFormulaBuild(formulaFixture, 157)
+    expect(formula?.starterItemIds.length || formula?.coreItemIds.length).toBeTruthy()
+
+    const pairs = parseHexdataAugmentPairs(pairsFixture, 1058)
+    expect(pairs.length).toBeGreaterThan(0)
+    expect(pairs[0]).toEqual(
+      expect.objectContaining({
+        augmentA: expect.any(Number),
+        augmentB: expect.any(Number),
+        effect: expect.any(Number),
+        low: expect.any(Number),
+        high: expect.any(Number)
+      })
+    )
+    expect(pairs.every((pair) => pair.augmentA === 1058 || pair.augmentB === 1058)).toBe(true)
+  })
+
+  it('returns null when the authenticated envelope is missing', () => {
+    expect(
+      hexdataDetailFromAuthenticatedHero({ championId: 157, full: { access: 'denied' } })
+    ).toBeNull()
+  })
+})

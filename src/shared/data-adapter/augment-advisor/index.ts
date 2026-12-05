@@ -1,3 +1,5 @@
 export * from './matcher'
 export * from './scorer'
 export * from './types'
+export * from './catalog'
+export * from './anchors'

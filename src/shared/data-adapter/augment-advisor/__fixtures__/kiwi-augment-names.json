@@ -1,0 +1,1938 @@
+[
+{
+"id": 1001,
+"names": [
+"泰坦的坚决",
+"ARAM_ImTheJuggernaut"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1002,
+"names": [
+"尖端发明家",
+"ARAM_ApexInventor"
+],
+"rarity": "kGold"
+},
+{
+"id": 1004,
+"names": [
+"回归基本功",
+"ARAM_BacktoBasics"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1005,
+"names": [
+"喂呜喂呜",
+"ARAM_WeeWooWeeWoo"
+],
+"rarity": "kGold"
+},
+{
+"id": 1006,
+"names": [
+"利刃华尔兹",
+"ARAM_BladeWaltz"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1007,
+"names": [
+"大力",
+"ARAM_BluntForce"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1011,
+"names": [
+"你摸不到",
+"ARAM_CantTouchThis"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1013,
+"names": [
+"星界躯体",
+"ARAM_CelestialBody"
+],
+"rarity": "kGold"
+},
+{
+"id": 1015,
+"names": [
+"死亡之环",
+"ARAM_CircleofDeath"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1018,
+"names": [
+"巨像的勇气",
+"ARAM_CourageoftheColossus"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1019,
+"names": [
+"全凭身法",
+"ARAM_Dashing"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1020,
+"names": [
+"黎明使者的坚决",
+"ARAM_DawnbringersResolve"
+],
+"rarity": "kGold"
+},
+{
+"id": 1022,
+"names": [
+"灵巧",
+"ARAM_Deft"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1025,
+"names": [
+"俯冲轰炸",
+"ARAM_DiveBomber"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1026,
+"names": [
+"唯快不破",
+"ARAM_DontBlink"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1027,
+"names": [
+"大地苏醒",
+"ARAM_Earthwake"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1028,
+"names": [
+"侵蚀",
+"ARAM_Erosion"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1029,
+"names": [
+"虚幻武器",
+"ARAM_EtherealWeapon"
+],
+"rarity": "kGold"
+},
+{
+"id": 1030,
+"names": [
+"尤里卡",
+"ARAM_Eureka"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1034,
+"names": [
+"防护面纱",
+"VeilOfWarding"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1036,
+"names": [
+"火上浇油",
+"ARAM_Firebrand"
+],
+"rarity": "kGold"
+},
+{
+"id": 1037,
+"names": [
+"急救用具",
+"ARAM_FirstAidKit"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1038,
+"names": [
+"有始有终",
+"ARAM_FromBeginningToEnd"
+],
+"rarity": "kGold"
+},
+{
+"id": 1041,
+"names": [
+"歌利亚巨人",
+"ARAM_Goliath"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1044,
+"names": [
+"冰寒",
+"ARAM_IceCold"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1045,
+"names": [
+"炼狱导管",
+"ARAM_InfernalConduit"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1046,
+"names": [
+"炼狱龙魂",
+"ARAM_InfernalSoul"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1047,
+"names": [
+"关键暴击",
+"ARAM_ItsCritical"
+],
+"rarity": "kGold"
+},
+{
+"id": 1048,
+"names": [
+"珠光护手",
+"ARAM_JeweledGauntlet"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1051,
+"names": [
+"点亮他们！",
+"ARAM_LightemUp"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1053,
+"names": [
+"科学狂人",
+"ARAM_MadScientist"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1054,
+"names": [
+"物法皆修",
+"ARAM_MasterofDuality"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1056,
+"names": [
+"由心及物",
+"ARAM_MindtoMatter"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1057,
+"names": [
+"山脉龙魂",
+"ARAM_MountainSoul"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1058,
+"names": [
+"秘术冲拳",
+"ARAM_MysticPunch"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1060,
+"names": [
+"海洋龙魂",
+"ARAM_OceanSoul"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1061,
+"names": [
+"回力OK镖",
+"ARAM_OkBoomerang"
+],
+"rarity": "kGold"
+},
+{
+"id": 1062,
+"names": [
+"全能龙魂",
+"ARAM_OmniSoul"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1063,
+"names": [
+"狂徒豪气",
+"ARAM_OutlawsGrit"
+],
+"rarity": "kGold"
+},
+{
+"id": 1067,
+"names": [
+"活力焕发",
+"ARAM_RabbleRousing"
+],
+"rarity": "kGold"
+},
+{
+"id": 1068,
+"names": [
+"循环往复",
+"ARAM_Recursion"
+],
+"rarity": "kGold"
+},
+{
+"id": 1071,
+"names": [
+"更万用的瞄准镜",
+"ARAM_ScopierWeapons"
+],
+"rarity": "kGold"
+},
+{
+"id": 1072,
+"names": [
+"炽烈黎明",
+"ARAM_SearingDawn"
+],
+"rarity": "kGold"
+},
+{
+"id": 1073,
+"names": [
+"暗影疾奔",
+"ARAM_ShadowRunner"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1074,
+"names": [
+"缩小射线",
+"ARAM_ShrinkRay"
+],
+"rarity": "kGold"
+},
+{
+"id": 1076,
+"names": [
+"天音爆",
+"ARAM_SonicBoom"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1077,
+"names": [
+"灵魂虹吸",
+"ARAM_SoulSiphon"
+],
+"rarity": "kGold"
+},
+{
+"id": 1079,
+"names": [
+"战争交响乐",
+"ARAM_SymphonyofWar"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1080,
+"names": [
+"会心防御",
+"ARAM_TankItOrLeaveIt"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1081,
+"names": [
+"踢踏舞",
+"ARAM_TapDancer"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1084,
+"names": [
+"穿针引线",
+"ARAM_ThreadtheNeedle"
+],
+"rarity": "kGold"
+},
+{
+"id": 1087,
+"names": [
+"台风",
+"ARAM_Typhoon"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1088,
+"names": [
+"终极刷新",
+"ARAM_UltimateRevolution"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1092,
+"names": [
+"易损",
+"ARAM_Vulnerability"
+],
+"rarity": "kGold"
+},
+{
+"id": 1095,
+"names": [
+"风语者的祝福",
+"ARAM_WindspeakersBlessing"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1097,
+"names": [
+"巫师式思考",
+"ARAM_WitchfulThinking"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1098,
+"names": [
+"急急小子",
+"ARAM_WithHaste"
+],
+"rarity": "kGold"
+},
+{
+"id": 1103,
+"names": [
+"面包和黄油",
+"ARAM_BreadAndButter"
+],
+"rarity": "kGold"
+},
+{
+"id": 1104,
+"names": [
+"仆从大师",
+"ARAM_Minionmancer"
+],
+"rarity": "kGold"
+},
+{
+"id": 1105,
+"names": [
+"家园卫士",
+"ARAM_Homeguard"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1112,
+"names": [
+"终极不可阻挡",
+"ARAM_UltimateUnstoppable"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1113,
+"names": [
+"老练狙神",
+"ARAM_SkilledSniper"
+],
+"rarity": "kGold"
+},
+{
+"id": 1115,
+"names": [
+"最万用的瞄准镜",
+"ARAM_ScopiestWeapons"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1116,
+"names": [
+"闪现向前",
+"ARAM_Flashy"
+],
+"rarity": "kGold"
+},
+{
+"id": 1118,
+"names": [
+"会心治疗",
+"ARAM_CriticalHealing"
+],
+"rarity": "kGold"
+},
+{
+"id": 1129,
+"names": [
+"神射法师",
+"ARAM_Marksmage"
+],
+"rarity": "kGold"
+},
+{
+"id": 1133,
+"names": [
+"魔法飞弹",
+"ARAM_MagicMissile"
+],
+"rarity": "kGold"
+},
+{
+"id": 1134,
+"names": [
+"亮出你的剑",
+"ARAM_DrawYourSword"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1136,
+"names": [
+"扇巴掌",
+"ARAM_SlapAround"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1138,
+"names": [
+"渴血",
+"ARAM_Goredrink"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1141,
+"names": [
+"全心为你",
+"ARAM_AllForYou"
+],
+"rarity": "kGold"
+},
+{
+"id": 1149,
+"names": [
+"不动如山",
+"ARAM_Impassable"
+],
+"rarity": "kGold"
+},
+{
+"id": 1150,
+"names": [
+"面包和果酱",
+"ARAM_BreadAndJam"
+],
+"rarity": "kGold"
+},
+{
+"id": 1151,
+"names": [
+"面包和奶酪",
+"ARAM_BreadAndCheese"
+],
+"rarity": "kGold"
+},
+{
+"id": 1152,
+"names": [
+"钢化你心",
+"ARAM_Quest_SteelYourHeart"
+],
+"rarity": "kGold"
+},
+{
+"id": 1154,
+"names": [
+"海牛阿福的勇士",
+"ARAM_Quest_UrfsChampion"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1156,
+"names": [
+"沃格勒特的巫师帽",
+"ARAM_Quest_WoogletsWitchcap"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1170,
+"names": [
+"万用瞄准镜",
+"ARAM_ScopedWeapons"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1180,
+"names": [
+"超强大脑",
+"ARAM_BigBrain"
+],
+"rarity": "kGold"
+},
+{
+"id": 1181,
+"names": [
+"重量级打击手",
+"ARAM_HeavyHitter"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1187,
+"names": [
+"闪光弹",
+"ARAM_Flashbang"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1194,
+"names": [
+"精怪魔法",
+"ARAM_FeyMagic"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1195,
+"names": [
+"巨人杀手",
+"ARAM_GiantSlayer"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1204,
+"names": [
+"叠角龙",
+"ARAM_StackosaurusRex"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1205,
+"names": [
+"物理转魔法",
+"ARAM_ADAPt"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1206,
+"names": [
+"魔法转物理",
+"ARAM_escAPADe"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1211,
+"names": [
+"杀戮时间到了",
+"ARAM_ItsKillingTime"
+],
+"rarity": "kGold"
+},
+{
+"id": 1214,
+"names": [
+"旋转至胜",
+"ARAM_SpinToWin"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1225,
+"names": [
+"双刀流",
+"ARAM_DualWield"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1237,
+"names": [
+"质变：黄金阶",
+"ARAM_TransmuteGold"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1238,
+"names": [
+"质变：棱彩阶",
+"ARAM_TransmutePrismatic"
+],
+"rarity": "kGold"
+},
+{
+"id": 1243,
+"names": [
+"质变：混沌",
+"ARAM_TransmuteChaos"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1301,
+"names": [
+"神圣干预",
+"ARAM_DivineIntervention"
+],
+"rarity": "kGold"
+},
+{
+"id": 1305,
+"names": [
+"练腿日",
+"ARAM_LegDay"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1308,
+"names": [
+"火狐",
+"ARAM_Firefox"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1310,
+"names": [
+"小丑学院",
+"ARAM_ClownCollege"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1311,
+"names": [
+"溢流",
+"ARAM_Overflow"
+],
+"rarity": "kGold"
+},
+{
+"id": 1314,
+"names": [
+"强力护盾",
+"MightyShield"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1315,
+"names": [
+"快中求稳",
+"SwiftAndSafe"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1318,
+"names": [
+"升级：中娅",
+"ARAM_Upgrade_ZH"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1319,
+"names": [
+"升级：献祭",
+"ARAM_Upgrade_Immolate"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1320,
+"names": [
+"升级：收集者",
+"ARAM_Upgrade_Collector"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1322,
+"names": [
+"罪恶快感",
+"ARAM_GetExcited"
+],
+"rarity": "kGold"
+},
+{
+"id": 1323,
+"names": [
+"残忍",
+"ARAM_Cruelty"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1324,
+"names": [
+"蛋白粉奶昔",
+"ARAM_ProteinShake"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1325,
+"names": [
+"玻璃大炮",
+"GlassCannon"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1326,
+"names": [
+"夜狩",
+"Nightstalking"
+],
+"rarity": "kGold"
+},
+{
+"id": 1328,
+"names": [
+"暴击律动",
+"CriticalRhythm"
+],
+"rarity": "kGold"
+},
+{
+"id": 1329,
+"names": [
+"史上最大雪球",
+"BiggestSnowballEver"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1331,
+"names": [
+"至高天诺言",
+"EmpyreanPromise"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1332,
+"names": [
+"不祥契约",
+"OminousPact"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1333,
+"names": [
+"逃跑计划",
+"EscapePlan"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1335,
+"names": [
+"夺金",
+"Goldrend"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1336,
+"names": [
+"升级：无尽之刃",
+"ARAM_Upgrade_IE"
+],
+"rarity": "kGold"
+},
+{
+"id": 1337,
+"names": [
+"尊我为王",
+"KingMe"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1344,
+"names": [
+"最终形态",
+"FinalForm"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1347,
+"names": [
+"吵闹鬼",
+"Poltergeist"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1348,
+"names": [
+"闪闪现现",
+"Flash2"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1349,
+"names": [
+"终极唤醒",
+"UltimateAwakening"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1353,
+"names": [
+"坦克引擎",
+"ARAM_TankEngine"
+],
+"rarity": "kGold"
+},
+{
+"id": 1358,
+"names": [
+"弹球",
+"PinballSnowball"
+],
+"rarity": "kGold"
+},
+{
+"id": 1373,
+"names": [
+"缩小引擎",
+"ShrinkEngine"
+],
+"rarity": "kGold"
+},
+{
+"id": 1375,
+"names": [
+"吞噬灵魂",
+"SoulEater"
+],
+"rarity": "kGold"
+},
+{
+"id": 1379,
+"names": [
+"升级：花晓之剑",
+"Upgrade_SwordOfBlossom"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1384,
+"names": [
+"捐赠",
+"Donation"
+],
+"rarity": "kGold"
+},
+{
+"id": 1386,
+"names": [
+"转得我眩晕了",
+"YouSpinMeRightRound"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1388,
+"names": [
+"无限循环往复",
+"InfiniteRecursion"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1389,
+"names": [
+"男爵之手",
+"HandOfBaron"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1390,
+"names": [
+"超凡邪恶",
+"ARAM_PhenomenalEvil"
+],
+"rarity": "kGold"
+},
+{
+"id": 1392,
+"names": [
+"神圣雪球",
+"GoldenSnowball"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1401,
+"names": [
+"生机迸发",
+"GrowthSpurt"
+],
+"rarity": "kGold"
+},
+{
+"id": 1402,
+"names": [
+"属性叠属性叠属性！",
+"ARAM_StatsOnStatsOnStats"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1403,
+"names": [
+"属性叠属性！",
+"ARAM_StatsOnStats"
+],
+"rarity": "kGold"
+},
+{
+"id": 1404,
+"names": [
+"属性！",
+"ARAM_Stats"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1413,
+"names": [
+"和我一起困在这里",
+"ARAM_StuckInHereWithMe"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1415,
+"names": [
+"双生火焰",
+"Twinfire"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1416,
+"names": [
+"海克斯科技龙魂",
+"HextechSoul"
+],
+"rarity": "kSilver"
+},
+{
+"id": 1420,
+"names": [
+"咏叹奏鸣",
+"Sonata"
+],
+"rarity": "kGold"
+},
+{
+"id": 1421,
+"names": [
+"舞会女王",
+"PromQueen"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 1996,
+"names": [
+"升级：耀光",
+"ARAM_Upgrade_Sheen"
+],
+"rarity": "kGold"
+},
+{
+"id": 2004,
+"names": [
+"信念者的强化",
+"ARAM_EmpoweredByTheFaithful"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2005,
+"names": [
+"扳机炼狱",
+"ARAM_InfernoTriggered"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2009,
+"names": [
+"狂热者",
+"ARAM_Zealot"
+],
+"rarity": "kSilver"
+},
+{
+"id": 2010,
+"names": [
+"双发快射",
+"ARAM_DoubleTap"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2016,
+"names": [
+"注魔",
+"ARAM_Juiced"
+],
+"rarity": "kSilver"
+},
+{
+"id": 2018,
+"names": [
+"纯粹主义者 - 术师",
+"ARAM_Purist_Caster"
+],
+"rarity": "kSilver"
+},
+{
+"id": 2026,
+"names": [
+"杀意翻涌",
+"KillSecured"
+],
+"rarity": "kSilver"
+},
+{
+"id": 2032,
+"names": [
+"鲨鱼诱饵",
+"FishBait"
+],
+"rarity": "kGold"
+},
+{
+"id": 2034,
+"names": [
+"鲨鱼暴风",
+"SharkTempest"
+],
+"rarity": "kGold"
+},
+{
+"id": 2043,
+"names": [
+"自然即是治愈",
+"NatureIsHealing"
+],
+"rarity": "kGold"
+},
+{
+"id": 2054,
+"names": [
+"三重射击",
+"SpellVolley"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2055,
+"names": [
+"多重射击",
+"ARAM_Multishot"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2062,
+"names": [
+"回响施放",
+"Ability_SelfAOE_DoubleCast"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2064,
+"names": [
+"快步",
+"ARAM_Quickstep"
+],
+"rarity": "kGold"
+},
+{
+"id": 2065,
+"names": [
+"惊惧",
+"ARAM_Terror"
+],
+"rarity": "kGold"
+},
+{
+"id": 2072,
+"names": [
+"咒语裂变",
+"Missile_Split"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2073,
+"names": [
+"虹吸",
+"ARAM_SustainingStrike"
+],
+"rarity": "kSilver"
+},
+{
+"id": 2076,
+"names": [
+"保持坚定",
+"TitansPulse"
+],
+"rarity": "kSilver"
+},
+{
+"id": 2077,
+"names": [
+"贪欲束缚",
+"DarkWind"
+],
+"rarity": "kGold"
+},
+{
+"id": 2078,
+"names": [
+"连锁反应",
+"ChainReaction"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2080,
+"names": [
+"冰雪爆裂",
+"Snowbomb"
+],
+"rarity": "kGold"
+},
+{
+"id": 2083,
+"names": [
+"牙仙子",
+"BurstingTeeth"
+],
+"rarity": "kGold"
+},
+{
+"id": 2087,
+"names": [
+"大法师",
+"ARAM_Archmage"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2088,
+"names": [
+"下雪天",
+"ARAM_Snowday"
+],
+"rarity": "kSilver"
+},
+{
+"id": 2091,
+"names": [
+"无尽大杀四方",
+"EndlessDecimation"
+],
+"rarity": "kGold"
+},
+{
+"id": 2096,
+"names": [
+"小小的额外帮助",
+"LittleExtraHelp"
+],
+"rarity": "kGold"
+},
+{
+"id": 2098,
+"names": [
+"吃过路兵",
+"ARAM_EndlessHunt"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2099,
+"names": [
+"飞升仪式",
+"ARAM_DivineDomain"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2100,
+"names": [
+"急速之追求",
+"ARAM_SpecializedRecursion"
+],
+"rarity": "kGold"
+},
+{
+"id": 2102,
+"names": [
+"高压锅",
+"PressureCooker"
+],
+"rarity": "kGold"
+},
+{
+"id": 2103,
+"names": [
+"狙神飞星",
+"ARAM_BangBang"
+],
+"rarity": "kGold"
+},
+{
+"id": 2104,
+"names": [
+"灵魄炸弹",
+"ARAM_SpiritBomb"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2107,
+"names": [
+"濒死悟道",
+"ARAM_Hellbent"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2111,
+"names": [
+"邦！",
+"Bonk"
+],
+"rarity": "kGold"
+},
+{
+"id": 2115,
+"names": [
+"软弹啪叽抓",
+"SquishySlappyGrab"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2116,
+"names": [
+"威能之追求",
+"SpecializedEmpowerment"
+],
+"rarity": "kGold"
+},
+{
+"id": 2123,
+"names": [
+"超负荷",
+"Overloaded"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2125,
+"names": [
+"前进时间到",
+"ItsGoTime"
+],
+"rarity": "kSilver"
+},
+{
+"id": 2127,
+"names": [
+"大师铸就",
+"ForgedByTheMaster"
+],
+"rarity": "kSilver"
+},
+{
+"id": 2129,
+"names": [
+"地形专家",
+"Terraind"
+],
+"rarity": "kGold"
+},
+{
+"id": 2131,
+"names": [
+"别停止引导",
+"DontChangeTheChannel"
+],
+"rarity": "kSilver"
+},
+{
+"id": 2132,
+"names": [
+"术士果汁盒",
+"WarlockJuicebox"
+],
+"rarity": "kGold"
+},
+{
+"id": 2133,
+"names": [
+"仁慈打击",
+"MercysStrike"
+],
+"rarity": "kGold"
+},
+{
+"id": 2134,
+"names": [
+"电涌力场",
+"SurgeField"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2135,
+"names": [
+"针插垫",
+"Overkill"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2136,
+"names": [
+"可靠武器",
+"TrustyWeapon"
+],
+"rarity": "kSilver"
+},
+{
+"id": 2137,
+"names": [
+"轻拍背部",
+"PatOnTheBack"
+],
+"rarity": "kGold"
+},
+{
+"id": 2138,
+"names": [
+"自适应防护",
+"WardingWeapon"
+],
+"rarity": "kSilver"
+},
+{
+"id": 2139,
+"names": [
+"豪猪",
+"PinCushion"
+],
+"rarity": "kGold"
+},
+{
+"id": 2140,
+"names": [
+"升级：贪欲九头蛇",
+"Upgrade_Ravenous"
+],
+"rarity": "kGold"
+},
+{
+"id": 2141,
+"names": [
+"终极九头蛇",
+"Quest_UltraHydra"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 2143,
+"names": [
+"升级：焚天",
+"Upgrade_SunderedSky"
+],
+"rarity": "kGold"
+},
+{
+"id": 2144,
+"names": [
+"加固护盾",
+"DoubleDefense"
+],
+"rarity": "kSilver"
+},
+{
+"id": 2157,
+"names": [
+"升级：死亡之舞",
+"Upgrade_DeathDance"
+],
+"rarity": "kSilver"
+},
+{
+"id": 3004,
+"names": [
+"罪恶快感！",
+"GetJinxed"
+],
+"rarity": "kGold"
+},
+{
+"id": 3016,
+"names": [
+"伤不过三",
+"ThirdTimesTheHarm"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 3018,
+"names": [
+"大腕",
+"BigShot"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 3025,
+"names": [
+"音之屏障",
+"Sound_Barrier"
+],
+"rarity": "kSilver"
+},
+{
+"id": 3036,
+"names": [
+"翻倍时间",
+"DoubleTime"
+],
+"rarity": "kGold"
+},
+{
+"id": 3039,
+"names": [
+"拯救",
+"Salvation"
+],
+"rarity": "kGold"
+},
+{
+"id": 3048,
+"names": [
+"弹跳蜜蜂",
+"BouncingBees"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 3049,
+"names": [
+"装甲冲击",
+"ArmoredImpact"
+],
+"rarity": "kGold"
+},
+{
+"id": 3051,
+"names": [
+"蓝色屏障",
+"BlueBarrier"
+],
+"rarity": "kSilver"
+},
+{
+"id": 3052,
+"names": [
+"远射天资",
+"HandsOffTheTalent"
+],
+"rarity": "kSilver"
+},
+{
+"id": 3053,
+"names": [
+"热舞怪兽",
+"MoshMonster"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 3055,
+"names": [
+"终极循环往复",
+"UltimateRecursion"
+],
+"rarity": "kSilver"
+},
+{
+"id": 3058,
+"names": [
+"嗡嗡怪兽",
+"TickleMonster"
+],
+"rarity": "kGold"
+},
+{
+"id": 3059,
+"names": [
+"没法力，没问题",
+"NoManaNoProblem"
+],
+"rarity": "kSilver"
+},
+{
+"id": 3060,
+"names": [
+"单曲红人",
+"OneHitWonder"
+],
+"rarity": "kGold"
+},
+{
+"id": 3063,
+"names": [
+"溺水之赠礼",
+"GiftoftheDrowned"
+],
+"rarity": "kSilver"
+},
+{
+"id": 3071,
+"names": [
+"黄铜爆音",
+"BrassBlast"
+],
+"rarity": "kGold"
+},
+{
+"id": 3075,
+"names": [
+"反冲",
+"Recoil"
+],
+"rarity": "kGold"
+},
+{
+"id": 3078,
+"names": [
+"鼓声暴起 低音轰鸣",
+"TheBoomAndTheBass"
+],
+"rarity": "kGold"
+},
+{
+"id": 3079,
+"names": [
+"死之舞",
+"Totentanz"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 3081,
+"names": [
+"命运之武器",
+"WeaponOfDestiny"
+],
+"rarity": "kGold"
+},
+{
+"id": 3085,
+"names": [
+"灵魂乐流",
+"FlowOfSpirit"
+],
+"rarity": "kSilver"
+},
+{
+"id": 3086,
+"names": [
+"小蜜蜂！！！",
+"BEES"
+],
+"rarity": "kGold"
+},
+{
+"id": 3088,
+"names": [
+"深红钴蓝闪光",
+"CrimsonCobalt"
+],
+"rarity": "kGold"
+},
+{
+"id": 3094,
+"names": [
+"巫妖大脑",
+"LichBrain"
+],
+"rarity": "kSilver"
+},
+{
+"id": 3116,
+"names": [
+"将他们放倒倒倒",
+"TakeemDownDownDown"
+],
+"rarity": "kGold"
+},
+{
+"id": 3118,
+"names": [
+"奥术公理",
+"ArcaneAxiom"
+],
+"rarity": "kGold"
+},
+{
+"id": 3121,
+"names": [
+"水果化",
+"Fruitify"
+],
+"rarity": "kSilver"
+},
+{
+"id": 3123,
+"names": [
+"珠光手镯",
+"JeweledBracelet"
+],
+"rarity": "kGold"
+},
+{
+"id": 3129,
+"names": [
+"吸元秘术",
+"SapMagic"
+],
+"rarity": "kGold"
+},
+{
+"id": 3131,
+"names": [
+"屹立不倒",
+"StillHere"
+],
+"rarity": "kGold"
+},
+{
+"id": 3132,
+"names": [
+"王冠之重",
+"HeavyIsTheCrown"
+],
+"rarity": "kGold"
+},
+{
+"id": 3134,
+"names": [
+"孤勇者",
+"LonelyWarrior"
+],
+"rarity": "kSilver"
+},
+{
+"id": 3149,
+"names": [
+"一起抱抱",
+"GroupHug"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 3150,
+"names": [
+"升级：风暴狂涌",
+"Upgrade_Stormsurge"
+],
+"rarity": "kGold"
+},
+{
+"id": 3159,
+"names": [
+"登峰造极境",
+"RISE"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 3163,
+"names": [
+"迷人蝴蝶",
+"EnchantingButterflies"
+],
+"rarity": "kGold"
+},
+{
+"id": 3170,
+"names": [
+"重型",
+"GoH_PentakillAug_Q"
+],
+"rarity": "kGold"
+},
+{
+"id": 3171,
+"names": [
+"力量",
+"GoH_PentakillAug_W"
+],
+"rarity": "kGold"
+},
+{
+"id": 3172,
+"names": [
+"鞭挞",
+"GoH_PentakillAug_E"
+],
+"rarity": "kGold"
+},
+{
+"id": 3173,
+"names": [
+"厄运",
+"GoH_PentakillAug_R"
+],
+"rarity": "kGold"
+},
+{
+"id": 3176,
+"names": [
+"GoH_PentakillAug_Generic_BlankName",
+"GoH_PentakillAug_Generic"
+],
+"rarity": "kGold"
+},
+{
+"id": 12317,
+"names": [
+"潘朵拉的盒子",
+"ARAM_PandorasBox"
+],
+"rarity": "kPrismatic"
+},
+{
+"id": 3262,
+"names": [
+"史莱姆时间",
+"ARAM_SlimeTime"
+],
+"rarity": "kSilver"
+},
+{
+"id": 3263,
+"names": [
+"超坚定风采",
+"SteadfastPresence"
+],
+"rarity": "kGold"
+},
+{
+"id": 3264,
+"names": [
+"秘术卫士",
+"MysticGuard"
+],
+"rarity": "kSilver"
+},
+{
+"id": 3265,
+"names": [
+"坚不可破",
+"Fortified"
+],
+"rarity": "kSilver"
+},
+{
+"id": 2119,
+"names": [
+"过量延伸者",
+"Overextender"
+],
+"rarity": "kGold"
+}
+]

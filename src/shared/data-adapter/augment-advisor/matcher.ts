@@ -3,6 +3,17 @@ import type { AugmentCatalogEntry, AugmentMatchResult, OcrPositionedLine } from 
 const MIN_MATCH_CONFIDENCE = 0.58
 
 /**
+ * Score given to a 2-3 character catalog name when the OCR text has the same length and exactly one
+ * wrong character (e.g. 大力 read as 大办). Edit distance alone scores that at ~0.33 for 2-char names,
+ * which is below the match threshold, so every short augment name (27 of 242 Mayhem augments are two
+ * characters long) was lost on the first OCR misread. Ambiguous one-off hits are rejected below.
+ */
+const SHORT_NAME_ONE_OFF_CONFIDENCE = 0.6
+/** Fuzzy hits below this confidence must beat every other distinct name by AMBIGUITY_MARGIN. */
+const AMBIGUITY_CHECK_BELOW = 0.85
+const AMBIGUITY_MARGIN = 0.04
+
+/**
  * Normalizes OCR text or augment names by removing punctuation, spaces, and case differences
  * while preserving CJK characters and alphanumerics.
  */
@@ -83,7 +94,25 @@ function textSimilarity(query: string, candidate: string): number {
     }
   }
 
+  // Short names: tolerate a single substituted character (the most common OCR error on CJK).
+  if (
+    candidate.length >= 2 &&
+    candidate.length <= 3 &&
+    query.length === candidate.length &&
+    hammingDistance(query, candidate) === 1
+  ) {
+    score = Math.max(score, SHORT_NAME_ONE_OFF_CONFIDENCE)
+  }
+
   return Math.min(1, Math.max(0, score))
+}
+
+function hammingDistance(a: string, b: string): number {
+  let diff = 0
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) diff++
+  }
+  return diff
 }
 
 /**
@@ -100,14 +129,17 @@ export function matchAugmentFromText(
     .filter(Boolean)
 
   const candidates = new Set<string>()
+  // One-character queries are kept: the name 邦！ normalizes to the single character 邦, and was
+  // previously impossible to match. A 1-char query can only reach a 1-char name (exact match),
+  // every similarity score against longer names stays far below the threshold.
   const whole = normalizeAugmentText(rawText)
-  if (whole.length >= 2) {
+  if (whole.length >= 1) {
     candidates.add(whole)
   }
 
   for (const line of rawLines) {
     const normalized = normalizeAugmentText(line)
-    if (normalized.length >= 2) {
+    if (normalized.length >= 1) {
       candidates.add(normalized)
     }
   }
@@ -115,7 +147,7 @@ export function matchAugmentFromText(
   if (rawLines.length >= 2) {
     for (let i = 0; i < rawLines.length - 1; i++) {
       const joined = normalizeAugmentText(`${rawLines[i]}${rawLines[i + 1]}`)
-      if (joined.length >= 2) {
+      if (joined.length >= 1) {
         candidates.add(joined)
       }
     }
@@ -124,6 +156,9 @@ export function matchAugmentFromText(
   if (!candidates.size) return null
 
   let best: AugmentMatchResult | null = null
+  let bestNormalizedName = ''
+  // Best confidence per distinct normalized name, used to reject ambiguous fuzzy matches.
+  const confidenceByName = new Map<string, number>()
 
   for (const entry of catalog) {
     for (const name of entry.names) {
@@ -132,16 +167,31 @@ export function matchAugmentFromText(
 
       for (const query of candidates) {
         const confidence = textSimilarity(query, normalizedName)
-        if (confidence >= minConfidence && (!best || confidence > best.confidence)) {
+        if (confidence < minConfidence) continue
+
+        if (confidence > (confidenceByName.get(normalizedName) ?? 0)) {
+          confidenceByName.set(normalizedName, confidence)
+        }
+
+        if (!best || confidence > best.confidence) {
           best = {
             augmentId: entry.id,
             matchedName: name,
             confidence: Number(confidence.toFixed(3))
           }
+          bestNormalizedName = normalizedName
           if (confidence === 1) {
             return best
           }
         }
+      }
+    }
+  }
+
+  if (best && best.confidence < AMBIGUITY_CHECK_BELOW) {
+    for (const [name, confidence] of confidenceByName) {
+      if (name !== bestNormalizedName && confidence >= best.confidence - AMBIGUITY_MARGIN) {
+        return null
       }
     }
   }
@@ -184,6 +234,34 @@ export function matchAugmentOffersFromOcrTexts(
 const DEFAULT_CLUSTER_X_GAP = 0.13
 const MAX_AUGMENT_OFFER_SLOTS = 4
 
+interface OcrColumn {
+  centerX: number
+  lines: OcrPositionedLine[]
+}
+
+function clusterOcrLines(lines: readonly OcrPositionedLine[]): OcrColumn[] {
+  const validLines = lines
+    .filter((line) => line.text.trim().length > 0)
+    .sort((a, b) => a.centerX - b.centerX)
+
+  const clusters: OcrColumn[] = []
+  for (const line of validLines) {
+    const last = clusters[clusters.length - 1]
+    if (last && Math.abs(line.centerX - last.centerX) <= DEFAULT_CLUSTER_X_GAP) {
+      last.lines.push(line)
+      last.centerX = last.lines.reduce((sum, item) => sum + item.centerX, 0) / last.lines.length
+    } else {
+      clusters.push({ centerX: line.centerX, lines: [line] })
+    }
+  }
+  return clusters
+}
+
+/** Number of separate text columns (potential cards) in a positioned OCR scan. */
+export function countOcrColumns(lines: readonly OcrPositionedLine[]): number {
+  return clusterOcrLines(lines).length
+}
+
 /**
  * Groups positioned OCR lines from a single horizontal capture band into card columns
  * (automatically handling both 3-card and 4-card augment selection layouts), sorted
@@ -194,23 +272,8 @@ export function matchAugmentOffersFromOcrLines(
   catalog: readonly AugmentCatalogEntry[],
   minConfidence = MIN_MATCH_CONFIDENCE
 ): AugmentMatchResult[] {
-  const validLines = lines
-    .filter((line) => line.text.trim().length > 0)
-    .sort((a, b) => a.centerX - b.centerX)
-
-  if (!validLines.length) return []
-
-  const clusters: Array<{ centerX: number; lines: OcrPositionedLine[] }> = []
-
-  for (const line of validLines) {
-    const last = clusters[clusters.length - 1]
-    if (last && Math.abs(line.centerX - last.centerX) <= DEFAULT_CLUSTER_X_GAP) {
-      last.lines.push(line)
-      last.centerX = last.lines.reduce((sum, item) => sum + item.centerX, 0) / last.lines.length
-    } else {
-      clusters.push({ centerX: line.centerX, lines: [line] })
-    }
-  }
+  const clusters = clusterOcrLines(lines)
+  if (!clusters.length) return []
 
   const slotTexts = clusters.map((cluster) =>
     cluster.lines

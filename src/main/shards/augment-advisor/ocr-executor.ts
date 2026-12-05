@@ -4,25 +4,15 @@ import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
 import type { AkariLogger } from '../logger-factory'
+import { computeAugmentCaptureBand } from './layout'
 import { isAugmentOcrSupportedPlatform } from './platform'
 
-export interface NormalizedRoi {
-  /** Left offset relative to the centered 16:9 HUD box (0..1). */
-  x: number
-  /** Top offset relative to the HUD height (0..1). */
-  y: number
-  /** Width relative to the centered 16:9 HUD width (0..1). */
-  w: number
-  /** Height relative to the HUD height (0..1). */
-  h: number
-}
-
-export interface PixelRoi {
-  x: number
-  y: number
-  width: number
-  height: number
-}
+export {
+  DEFAULT_AUGMENT_CAPTURE_BAND,
+  computeAugmentCaptureBand,
+  type NormalizedRoi,
+  type PixelRoi
+} from './layout'
 
 export interface AugmentOcrScanResult {
   ok: boolean
@@ -45,37 +35,11 @@ export interface ScanAugmentCardsOptions {
   languageTag?: string
   /** Bypass frame-diff skip (used for manual hotkeys or initial scans). */
   forceOcr?: boolean
-}
-
-/**
- * Single wide horizontal band covering all 3-card and 4-card augment title positions
- * in the centered 16:9 League HUD coordinate space.
- */
-export const DEFAULT_AUGMENT_CAPTURE_BAND: NormalizedRoi = {
-  x: 0.07,
-  y: 0.36,
-  w: 0.86,
-  h: 0.11
-}
-
-export function computeAugmentCaptureBand(
-  clientWidth: number,
-  clientHeight: number,
-  roi: NormalizedRoi = DEFAULT_AUGMENT_CAPTURE_BAND
-): PixelRoi | null {
-  if (clientWidth <= 0 || clientHeight <= 0) {
-    return null
-  }
-
-  // League centers its 16:9 HUD horizontally on ultrawide monitors.
-  const hudWidth = Math.min(clientWidth, Math.round((clientHeight * 16) / 9))
-  const hudOffsetX = Math.round((clientWidth - hudWidth) / 2)
-
-  const x = Math.max(0, Math.min(clientWidth - 1, hudOffsetX + Math.round(roi.x * hudWidth)))
-  const y = Math.max(0, Math.min(clientHeight - 1, Math.round(roi.y * clientHeight)))
-  const width = Math.max(1, Math.min(clientWidth - x, Math.round(roi.w * hudWidth)))
-  const height = Math.max(1, Math.min(clientHeight - y, Math.round(roi.h * clientHeight)))
-  return { x, y, width, height }
+  /**
+   * Run OCR even when the frame did not change since the last OCR pass, but still honour the
+   * game-foreground gate (unlike forceOcr). Used to retry after a miss on a static offer screen.
+   */
+  ignoreFrameDiff?: boolean
 }
 
 const OCR_SCAN_TIMEOUT_MS = 8_000
@@ -239,23 +203,45 @@ function Recognize-PngBytes([byte[]]$Bytes, $Engine) {
       $resultLines = @()
       foreach ($line in $ocrResult.Lines) {
         if ($line.Words.Count -eq 0) { continue }
-        $minX = [double]::PositiveInfinity
-        $minY = [double]::PositiveInfinity
-        $maxX = [double]::NegativeInfinity
-        $maxY = [double]::NegativeInfinity
+        # Windows OCR joins words on the same baseline into ONE line, so neighbouring card titles
+        # (and short names such as 大力) can come back merged as a single line whose center falls
+        # between two cards. Split a line wherever the horizontal gap between two words is far wider
+        # than any gap inside a title, so each card title keeps its own position and text.
+        $segWords = @()
+        $prevRight = $null
+        $segments = @()
         foreach ($word in $line.Words) {
           $r = $word.BoundingRect
-          if ($r.X -lt $minX) { $minX = $r.X }
-          if ($r.Y -lt $minY) { $minY = $r.Y }
-          if (($r.X + $r.Width) -gt $maxX) { $maxX = $r.X + $r.Width }
-          if (($r.Y + $r.Height) -gt $maxY) { $maxY = $r.Y + $r.Height }
+          if ($null -ne $prevRight -and (($r.X - $prevRight) / $bmpW) -gt 0.05) {
+            $segments += ,$segWords
+            $segWords = @()
+          }
+          $segWords += $word
+          $prevRight = $r.X + $r.Width
         }
-        $cx = (($minX + $maxX) / 2.0) / $bmpW
-        $cy = (($minY + $maxY) / 2.0) / $bmpH
-        $resultLines += @{
-          text = $line.Text
-          centerX = [Math]::Round($cx, 4)
-          centerY = [Math]::Round($cy, 4)
+        if ($segWords.Count -gt 0) { $segments += ,$segWords }
+
+        foreach ($seg in $segments) {
+          $minX = [double]::PositiveInfinity
+          $minY = [double]::PositiveInfinity
+          $maxX = [double]::NegativeInfinity
+          $maxY = [double]::NegativeInfinity
+          $texts = @()
+          foreach ($word in $seg) {
+            $r = $word.BoundingRect
+            if ($r.X -lt $minX) { $minX = $r.X }
+            if ($r.Y -lt $minY) { $minY = $r.Y }
+            if (($r.X + $r.Width) -gt $maxX) { $maxX = $r.X + $r.Width }
+            if (($r.Y + $r.Height) -gt $maxY) { $maxY = $r.Y + $r.Height }
+            $texts += $word.Text
+          }
+          $cx = (($minX + $maxX) / 2.0) / $bmpW
+          $cy = (($minY + $maxY) / 2.0) / $bmpH
+          $resultLines += @{
+            text = ($texts -join ' ')
+            centerX = [Math]::Round($cx, 4)
+            centerY = [Math]::Round($cy, 4)
+          }
         }
       }
       return ,$resultLines
@@ -320,6 +306,7 @@ while ($true) {
       $rw = [Math]::Max(1, [int]$req.rect.width)
       $rh = [Math]::Max(1, [int]$req.rect.height)
       $forceOcr = [bool]$req.forceOcr
+      $ignoreFrameDiff = [bool]$req.ignoreFrameDiff
       $gameForeground = [AkariFastFrameHelper]::IsLeagueGameForeground()
 
       # Only look at the screen while the game itself is in front. Otherwise the desktop or a
@@ -337,7 +324,7 @@ while ($true) {
         $g.CopyFromScreen($rx, $ry, 0, 0, $bmp.Size, [System.Drawing.CopyPixelOperation]::SourceCopy)
         $sig = [AkariFastFrameHelper]::ComputeSignature($bmp)
         $diff = [AkariFastFrameHelper]::MeanAbsDiff($lastSignature, $sig)
-        if (-not $forceOcr -and $null -ne $lastSignature -and $diff -lt 3.0) {
+        if (-not $forceOcr -and -not $ignoreFrameDiff -and $null -ne $lastSignature -and $diff -lt 3.0) {
           $resp = @{
             ok = $true
             unchanged = $true
@@ -450,7 +437,7 @@ export class AugmentOcrExecutor {
   }
 
   async scanAugmentCards(options: ScanAugmentCardsOptions = {}): Promise<AugmentOcrScanResult> {
-    const { languageTag, forceOcr = false } = options
+    const { languageTag, forceOcr = false, ignoreFrameDiff = false } = options
     if (!this.isSupported()) {
       return {
         ok: false,
@@ -523,7 +510,8 @@ export class AugmentOcrExecutor {
           action: 'capture-and-recognize',
           languageTag: languageTag ?? '',
           rect: bandRect,
-          forceOcr
+          forceOcr,
+          ignoreFrameDiff
         })
 
         if (gdiOcr.ok) {

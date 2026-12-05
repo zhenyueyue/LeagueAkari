@@ -6,9 +6,12 @@ import {
   type AugmentScreenBand,
   type OfferInput,
   buildAugmentAdvisorResult,
+  buildAugmentCatalog,
+  countOcrColumns,
   inferPickedAugmentFromCursor,
   matchAugmentOffersFromOcrLines,
-  normalizeAugmentText
+  normalizeAugmentText,
+  snapAnchorsToPrevious
 } from '@shared/data-adapter/augment-advisor'
 import {
   type ChampionAugment,
@@ -29,6 +32,19 @@ const OCR_ACTIVE_OFFER_INTERVAL_MS = 350
 const OCR_IDLE_INTERVAL_MS = 800
 const FOREGROUND_POLL_INTERVAL_MS = 400
 const MAX_AUTO_SELECTED_AUGMENTS = 4
+/** Consecutive failed live-API polls tolerated before the advisor drops its live state. */
+const POLL_FAILURES_BEFORE_CLEAR = 3
+/** Live API calls can be slow while the augment screen is up; do not treat that as "game gone". */
+const POLL_TIMEOUT_MS = 2_500
+/** Consecutive OCR scans that must miss the offers before an existing overlay is removed. */
+const OFFER_MISSES_BEFORE_CLEAR = 2
+/** Extra frame-diff-free OCR passes after a miss on a screen that looks like offers. */
+const OFFER_MISS_RETRIES = 4
+/** Max time one evaluation waits for champion-data (network) before publishing without it. */
+const DATA_LOAD_BUDGET_MS = 3_000
+/** A single card must match at least this well to be accepted when it is the only match. */
+const SINGLE_MATCH_MIN_CONFIDENCE = 0.95
+const TIMED_OUT = Symbol('timed-out')
 const ARENA_SOURCE_ORDER: readonly ChampionDataSourceId[] = ['opgg']
 
 const SELECTED_AUGMENT_KEYS = [
@@ -94,14 +110,6 @@ function extractSelectedAugmentIds(payload: unknown): number[] {
   return []
 }
 
-function stripHtmlTags(raw: string | undefined | null): string {
-  if (!raw) return ''
-  return raw
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
 export class AugmentAdvisorController {
   private _pollTimer: ReturnType<typeof setInterval> | null = null
   private _foregroundTimer: ReturnType<typeof setInterval> | null = null
@@ -111,6 +119,12 @@ export class AugmentAdvisorController {
   private _ocrScanning = false
   private _lastApiOffersAt = 0
   private _lastPublishedSignature = ''
+  private _publishedAnchors: number[] = []
+  private _ocrRetriesLeft = 0
+  private _offerMissStreak = 0
+  private _pendingPickedId: number | null = null
+  private _pollFailures = 0
+  private readonly _lateRefreshPromises = new WeakSet<Promise<unknown>>()
   private _manualSelectedAugmentIds: number[] = []
   private _autoSelectedAugmentIds: number[] = []
   private _seenAugmentIds = new Set<number>()
@@ -184,6 +198,8 @@ export class AugmentAdvisorController {
   clearOffers() {
     this._lastOffers = null
     this._lastPublishedSignature = ''
+    this._publishedAnchors = []
+    this._resetOfferMissTracking()
     this._context.state.setPreviewActive(false)
     this._context.state.setResult(null)
   }
@@ -411,6 +427,9 @@ export class AugmentAdvisorController {
           this._context.state.setChampionId(null)
           this._lastOffers = null
           this._lastPublishedSignature = ''
+          this._publishedAnchors = []
+          this._pollFailures = 0
+          this._resetOfferMissTracking()
           this._stopOcrLoop()
           this._ocrExecutor.resetFrameCache()
           this._context.state.setResult(null)
@@ -491,11 +510,12 @@ export class AugmentAdvisorController {
 
     this._polling = true
     const abort = new AbortController()
-    const timeout = setTimeout(() => abort.abort(), 1_500)
+    const timeout = setTimeout(() => abort.abort(), POLL_TIMEOUT_MS)
     try {
       const stats = await this._context.gameClient.api.getGameStats({ signal: abort.signal })
       const mode = mapGameModeToAdvisorMode(stats.data.gameMode)
       if (!mode) {
+        this._pollFailures = 0
         this._clearLiveState()
         return
       }
@@ -503,6 +523,7 @@ export class AugmentAdvisorController {
       this._context.state.setActiveMode(mode)
 
       const game = await this._context.gameClient.api.getAllGameData({ signal: abort.signal })
+      this._pollFailures = 0
       const championId = championIdFromLiveName(
         this._context.leagueClient.data.gameData.champions,
         liveChampionName(game.data)
@@ -534,10 +555,16 @@ export class AugmentAdvisorController {
       }
 
       // 2. Ensure the dedicated fast OCR loop is running while in KIWI / CHERRY.
+      this._pollFailures = 0
       this._ensureOcrLoop()
     } catch {
-      // Game client is not running or not in an active match.
-      this._clearLiveState()
+      // The live client API is slow or briefly unavailable while the augment screen is up. Only
+      // drop the live state (stops OCR, removes the overlay) after several failures in a row, or a
+      // single hiccup would wipe the offers of the current round.
+      this._pollFailures++
+      if (this._pollFailures >= POLL_FAILURES_BEFORE_CLEAR) {
+        this._clearLiveState()
+      }
     } finally {
       clearTimeout(timeout)
       this._polling = false
@@ -593,9 +620,10 @@ export class AugmentAdvisorController {
     // Poll fast (350ms) while cards are visible so rerolls update near-instantly;
     // poll gently (800ms) during normal combat. Frame-diff skipping keeps idle overhead ~4ms.
     if (this._context.state.activeMode && this._context.settings.enabled) {
-      const nextDelay = this._context.state.result
-        ? OCR_ACTIVE_OFFER_INTERVAL_MS
-        : OCR_IDLE_INTERVAL_MS
+      const nextDelay =
+        this._context.state.result || this._ocrRetriesLeft > 0
+          ? OCR_ACTIVE_OFFER_INTERVAL_MS
+          : OCR_IDLE_INTERVAL_MS
       this._scheduleNextOcrTick(nextDelay)
     }
   }
@@ -611,8 +639,16 @@ export class AugmentAdvisorController {
     this._context.state.setIsScanning(true)
     this._context.state.setLastError(null)
 
+    // After a miss on a static offer screen the frame never changes again, so the frame-diff skip
+    // would swallow every later scan. Retry a few times without the frame-diff shortcut.
+    const ignoreFrameDiff = !isManualTrigger && this._ocrRetriesLeft > 0
+    if (ignoreFrameDiff) this._ocrRetriesLeft--
+
     try {
-      const scan = await this._ocrExecutor.scanAugmentCards({ forceOcr: isManualTrigger })
+      const scan = await this._ocrExecutor.scanAugmentCards({
+        forceOcr: isManualTrigger,
+        ignoreFrameDiff
+      })
       this._context.state.setLastOcrDurationMs(scan.durationMs)
 
       if (
@@ -640,8 +676,7 @@ export class AugmentAdvisorController {
 
       if (!scan.foundWindow || !scan.lines.length) {
         if (!isManualTrigger) {
-          this._recordAutoPickedAugmentIfClosing(scan.cursorBandX, scan.cursorScreenY)
-          this._clearOffersOnly()
+          this._handleOfferMiss(scan, false, ignoreFrameDiff)
         }
         return false
       }
@@ -656,17 +691,26 @@ export class AugmentAdvisorController {
         anchorX: item.anchorX ?? null
       }))
 
-      // Require at least 2 recognized cards during automatic polling to prevent false positives
-      // from random HUD text during normal combat. Manual trigger accepts 1+ card.
-      const minMatches = isManualTrigger ? 1 : 2
-      if (validOffers.length < minMatches) {
+      // Automatic polling wants 2+ recognized cards so random HUD text during combat cannot pop the
+      // overlay. A lone card is still accepted when it is an (almost) exact name hit and the band
+      // shows 2+ text columns: a round where the other cards are unknown, rare or misread by the
+      // OCR must not lose the whole overlay. Manual trigger accepts 1+ card.
+      const columns = countOcrColumns(scan.lines)
+      const accepted =
+        isManualTrigger ||
+        validOffers.length >= 2 ||
+        (validOffers.length === 1 &&
+          columns >= 2 &&
+          (validOffers[0].matchConfidence ?? 0) >= SINGLE_MATCH_MIN_CONFIDENCE)
+
+      if (!accepted || !validOffers.length) {
         if (!isManualTrigger) {
-          this._recordAutoPickedAugmentIfClosing(scan.cursorBandX, scan.cursorScreenY)
-          this._clearOffersOnly()
+          this._handleOfferMiss(scan, columns >= 2, ignoreFrameDiff)
         }
         return false
       }
 
+      this._resetOfferMissTracking()
       await this._evaluateAndPublish(mode, championId, 'ocr', validOffers, scan.bandRect)
       return true
     } catch (error) {
@@ -678,20 +722,55 @@ export class AugmentAdvisorController {
     }
   }
 
-  private _recordAutoPickedAugmentIfClosing(
-    cursorBandX: number | null,
-    cursorScreenY: number | null
+  private _resetOfferMissTracking() {
+    this._offerMissStreak = 0
+    this._pendingPickedId = null
+    this._ocrRetriesLeft = 0
+  }
+
+  /**
+   * An OCR pass did not yield enough recognized cards.
+   * - With an overlay showing: only remove it after OFFER_MISSES_BEFORE_CLEAR passes in a row (a
+   *   single bad frame during a hover or reroll animation must not blink it away), re-scanning
+   *   without the frame-diff shortcut in between.
+   * - Without an overlay: if the band looks like an offer screen (2+ text columns), retry a few
+   *   times in case the OCR was run mid-animation or misread a title.
+   */
+  private _handleOfferMiss(
+    scan: { cursorBandX: number | null; cursorScreenY: number | null },
+    looksLikeOffers: boolean,
+    wasRetry: boolean
   ) {
     const previous = this._context.state.result
-    if (!previous || previous.detectionSource !== 'ocr' || !previous.offers.length) {
+    if (previous && previous.detectionSource === 'ocr' && previous.offers.length) {
+      this._offerMissStreak++
+      if (this._offerMissStreak === 1) {
+        this._pendingPickedId = inferPickedAugmentFromCursor(
+          previous.offers,
+          scan.cursorBandX,
+          scan.cursorScreenY
+        )
+      }
+      if (this._offerMissStreak >= OFFER_MISSES_BEFORE_CLEAR) {
+        if (this._pendingPickedId !== null) {
+          this._commitAutoPickedAugment(this._pendingPickedId)
+        }
+        this._resetOfferMissTracking()
+        this._clearOffersOnly()
+      } else {
+        this._ocrRetriesLeft = Math.max(this._ocrRetriesLeft, 1)
+      }
       return
     }
 
-    const pickedId = inferPickedAugmentFromCursor(previous.offers, cursorBandX, cursorScreenY)
-    if (pickedId === null) {
-      return
+    this._offerMissStreak = 0
+    this._pendingPickedId = null
+    if (looksLikeOffers && !wasRetry) {
+      this._ocrRetriesLeft = OFFER_MISS_RETRIES
     }
+  }
 
+  private _commitAutoPickedAugment(pickedId: number) {
     if (
       this._context.state.selectedAugmentIds.includes(pickedId) ||
       this._context.state.selectedAugmentIds.length >= MAX_AUTO_SELECTED_AUGMENTS
@@ -718,6 +797,17 @@ export class AugmentAdvisorController {
     offers: OfferInput[],
     captureBand: AugmentScreenBand | null = null
   ) {
+    // Keep each plaque where it already is while OCR only wobbles by a few pixels.
+    const snappedAnchors = snapAnchorsToPrevious(
+      offers.map((offer) => offer.anchorX ?? null),
+      this._publishedAnchors
+    )
+    offers = offers.map((offer, index) => ({ ...offer, anchorX: snappedAnchors[index] }))
+    const stableAnchors = snappedAnchors.filter((anchor): anchor is number => anchor !== null)
+    if (stableAnchors.length) {
+      this._publishedAnchors = stableAnchors
+    }
+
     this._lastOffers = { mode, championId, detectionSource, offers, captureBand }
     const catalog = this._buildCatalog()
     const catalogById = Object.fromEntries(catalog.map((entry) => [entry.id, entry]))
@@ -893,6 +983,27 @@ export class AugmentAdvisorController {
     return [...ids]
   }
 
+  private async _withinBudget<T>(promise: Promise<T | null>, deadline: number): Promise<T | null> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<typeof TIMED_OUT>((resolve) => {
+      timer = setTimeout(() => resolve(TIMED_OUT), Math.max(0, deadline - Date.now()))
+    })
+    try {
+      const value = await Promise.race([promise, timeout])
+      if (value !== TIMED_OUT) return value as T | null
+
+      if (!this._lateRefreshPromises.has(promise)) {
+        this._lateRefreshPromises.add(promise)
+        void promise.then((late) => {
+          if (late) void this._recomputeLastOffers()
+        })
+      }
+      return null
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
   private _findAugmentInList(
     augments: readonly ChampionAugment[] | undefined,
     candidateIds: readonly number[]
@@ -928,13 +1039,20 @@ export class AugmentAdvisorController {
       return { details: null, source: null, enrichedOffers: [...offers], overviewAugments: [] }
     }
 
+    // Champion data may need a network round trip. Never hold the overlay back for longer than the
+    // budget: publish with what is available now and refresh once the data arrives.
+    const deadline = Date.now() + DATA_LOAD_BUDGET_MS
+
     let primaryDetails: ChampionDataDetails | null = null
     let primarySource: ChampionDataSourceId | null = null
     const loadedDetails = new Map<ChampionDataSourceId, ChampionDataDetails | null>()
 
     if (championId !== null) {
       for (const source of sources) {
-        const details = await this._loadDetailsForSource(mode, source, championId)
+        const details = await this._withinBudget(
+          this._loadDetailsForSource(mode, source, championId),
+          deadline
+        )
         loadedDetails.set(source, details)
         if (details) {
           primaryDetails = details
@@ -975,7 +1093,10 @@ export class AugmentAdvisorController {
           if (source === primarySource) continue
           const details = loadedDetails.has(source)
             ? (loadedDetails.get(source) ?? null)
-            : await this._loadDetailsForSource(mode, source, championId)
+            : await this._withinBudget(
+                this._loadDetailsForSource(mode, source, championId),
+                deadline
+              )
           loadedDetails.set(source, details)
           if (!details?.sections.augments?.length) continue
 
@@ -1017,7 +1138,7 @@ export class AugmentAdvisorController {
     let overviewAugments: ChampionAugment[] = []
 
     for (const source of sources) {
-      const overview = await this._loadOverviewForSource(mode, source)
+      const overview = await this._withinBudget(this._loadOverviewForSource(mode, source), deadline)
       if (!overview?.sections.augments?.length) continue
 
       if (!overviewAugments.length) {
@@ -1061,31 +1182,10 @@ export class AugmentAdvisorController {
   }
 
   private _buildCatalog(): AugmentCatalogEntry[] {
-    const byId = new Map<number, { names: Set<string>; description?: string; rarity?: string }>()
-
-    for (const augment of Object.values(this._context.leagueClient.data.gameData.augments)) {
-      const existing = byId.get(augment.id) ?? { names: new Set<string>() }
-      if (augment.nameTRA) existing.names.add(augment.nameTRA)
-      existing.rarity = augment.rarity
-      byId.set(augment.id, existing)
-    }
-
-    for (const augment of this._context.extraAssets.gtimg.kiwiAugments ?? []) {
-      const existing = byId.get(augment.augmentID) ?? { names: new Set<string>() }
-      if (augment.name_cn) existing.names.add(augment.name_cn)
-      if (augment.name_en) existing.names.add(augment.name_en)
-      const desc = stripHtmlTags(augment.desc || augment.tooltip)
-      if (desc) existing.description = desc
-      if (!existing.rarity && augment.level) existing.rarity = augment.level
-      byId.set(augment.augmentID, existing)
-    }
-
-    return [...byId.entries()].map(([id, value]) => ({
-      id,
-      names: [...value.names],
-      description: value.description ?? null,
-      rarity: value.rarity ?? null
-    }))
+    return buildAugmentCatalog(
+      Object.values(this._context.leagueClient.data.gameData.augments),
+      this._context.extraAssets.gtimg.kiwiAugments
+    )
   }
 
   private _resolveModeFromLcu(): AugmentAdvisorMode | null {
@@ -1110,6 +1210,9 @@ export class AugmentAdvisorController {
   private _clearLiveState() {
     if (this._context.state.previewActive) return
     this._stopOcrLoop()
+    // The screen may still show the same offers when the loop restarts: make the first scans
+    // bypass the frame-diff shortcut or the unchanged frame would never be re-recognized.
+    this._ocrRetriesLeft = 2
     if (this._context.state.activeMode !== null) {
       this._context.state.setActiveMode(null)
     }

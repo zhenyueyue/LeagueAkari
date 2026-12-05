@@ -291,6 +291,22 @@ describe('AugmentAdvisorController Tencent log source', () => {
     expect(state.result).toBeNull()
   })
 
+
+  it('flushes pending log offers when Mayhem mode engages after a stash', async () => {
+    const { state, controller, emitOffers } = withLog([{ lines: OFFER_LINES }])
+    state.setActiveMode(null)
+    state.setGameForeground(true)
+    emitOffers([1007, 3081, 2005])
+    expect(state.result).toBeNull()
+
+    state.setActiveMode('aram_mayhem')
+    ;(controller as any)._flushPendingLogOffers()
+    await flush()
+    await flush()
+    expect(state.result?.detectionSource).toBe('log')
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
+  })
+
   it('publishes pending log offers after the game becomes foreground mid-round', async () => {
     const { state, controller, emitOffers } = withLog([{ lines: OFFER_LINES }])
     state.setGameForeground(false)

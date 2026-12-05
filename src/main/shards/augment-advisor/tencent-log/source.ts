@@ -11,7 +11,7 @@ import { TailReader } from './tail-reader'
 
 export const TENCENT_LOG_POLL_INTERVAL_MS = 500
 /** Records older than this when read are not acted on (late or replayed lines). */
-export const TENCENT_LOG_MAX_RECORD_AGE_MS = 15_000
+export const TENCENT_LOG_MAX_RECORD_AGE_MS = 45_000
 /** Offers that were not refreshed for this long are considered gone. */
 export const TENCENT_LOG_OFFER_TTL_MS = 60_000
 /** Give up on the key after this many undecryptable records without a single success. */
@@ -111,7 +111,13 @@ export class TencentLogAugmentSource {
 
   start() {
     if (this._timer) return
-    this._resetSession()
+    // Keep prior decrypt successes so a soft restart between Mayhem games cannot lock us into
+    // decrypt-failed after a few non-game lines (OCR may be unavailable on the machine).
+    this._resetSession({ soft: this._decryptSuccesses > 0 })
+    if (this._status === 'decrypt-failed') {
+      this._status = 'stopped'
+      this._loggedStatuses.delete('decrypt-failed')
+    }
     this._timer = setInterval(() => void this.poll(), TENCENT_LOG_POLL_INTERVAL_MS)
     void this.poll()
   }
@@ -125,10 +131,14 @@ export class TencentLogAugmentSource {
     this._setStatus('stopped')
   }
 
-  private _resetSession() {
+  private _resetSession(options: { soft?: boolean } = {}) {
     this._reader?.reset()
-    this._decryptFailures = 0
-    this._decryptSuccesses = 0
+    if (!options.soft) {
+      this._decryptFailures = 0
+      this._decryptSuccesses = 0
+    } else {
+      this._decryptFailures = 0
+    }
     this._hasRecords = false
     if (this._offers) {
       this._offers = null

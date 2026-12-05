@@ -28,6 +28,7 @@ describe('hexdata authenticated account API parsers', () => {
     })
     expect(detail).not.toBeNull()
     expect(detail!.augments[0].hexScore).toBeGreaterThan(90)
+    // stages may be absent on older fixtures; when present they carry per-round HexScore
     expect(detail!.bootItems?.length).toBeGreaterThan(0)
     expect(detail!.bootItems?.some((item) => (item.pickRate ?? 0) > 0)).toBe(true)
     expect(detail!.terminalItemTrios?.some((trio) => (trio.pickRate ?? 0) > 0)).toBe(true)
@@ -100,6 +101,40 @@ describe('hexdata authenticated account API parsers', () => {
     expect(detail).not.toBeNull()
     expect(detail!.augments[0].hexScore).toBe(91)
     expect(detail!.items[0].pickRate).toBe(0.4)
+  })
+
+
+  it('maps Hexdata stages[] into per-round HexScore rows', () => {
+    const full = {
+      augments: [
+        {
+          augmentId: '2123',
+          hexScore: 94.9,
+          pairWinRate: 0.6,
+          games: 1000,
+          wins: 600,
+          stages: [
+            { stage: 1, games: 100, wins: 70, winRate: 0.7, hexScore: 100, deltaWinRate: 0.2 },
+            { stage: 2, games: 80, wins: 40, winRate: 0.5, hexScore: 70, deltaWinRate: 0.05 }
+          ]
+        }
+      ],
+      items: [],
+      terminalItemTrios: [],
+      summonerSpellPairs: []
+    }
+    const detail = hexdataDetailFromAuthenticatedHero({ championId: 246, full })
+    expect(detail!.augments[0].stages?.map((s) => s.stage)).toEqual([1, 2])
+    expect(detail!.augments[0].stages?.[0].hexScore).toBe(100)
+    const adapted = adaptHexdataDetails(detail!, {
+      patch: '16.23',
+      dataDate: '2026-12-05',
+      buildId: null,
+      attribution: 'Hexdata',
+      site: 'https://hexdata.com.cn'
+    })
+    expect(adapted.sections.augments?.[0].stageScores?.[1]).toBe(100)
+    expect(adapted.sections.augments?.[0].stageScores?.[2]).toBe(70)
   })
 
   it('returns null when the authenticated envelope is missing', () => {

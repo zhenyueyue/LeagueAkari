@@ -265,6 +265,67 @@ describe('augment-advisor scorer', () => {
     expect(result.offers.every((offer) => !offer.recommended)).toBe(true)
   })
 
+
+  it('uses Hexdata per-round stage HexScore for scoring and suppresses reroll when one card is strong', () => {
+    const details = makeDetails('aram_mayhem', [
+      {
+        augmentId: 101,
+        tier: 3,
+        rank: 10,
+        rankChange: 0,
+        performanceScore: 40,
+        popularity: 0.1,
+        bestChampionIds: [],
+        stageScores: { 1: 40, 2: 92, 3: 55 },
+        performance: {
+          games: 500,
+          wins: 250,
+          winRate: 0.5,
+          pickRate: 0.1,
+          rank: 10,
+          averagePlacement: null,
+          firstPlaceRate: null
+        }
+      },
+      {
+        augmentId: 102,
+        tier: 4,
+        rank: 40,
+        rankChange: 0,
+        performanceScore: 35,
+        popularity: 0.05,
+        bestChampionIds: [],
+        stageScores: { 1: 35, 2: 38, 3: 40 },
+        performance: {
+          games: 400,
+          wins: 180,
+          winRate: 0.45,
+          pickRate: 0.05,
+          rank: 40,
+          averagePlacement: null,
+          firstPlaceRate: null
+        }
+      }
+    ])
+
+    const round2 = buildAugmentAdvisorResult({
+      mode: 'aram_mayhem',
+      championId: 222,
+      detectionSource: 'log',
+      offers: [
+        { slotIndex: 0, augmentId: 101 },
+        { slotIndex: 1, augmentId: 102 }
+      ],
+      selectedAugmentIds: [999],
+      details,
+      source: 'hexdata',
+      catalogById: CATALOG_BY_ID
+    })
+
+    expect(round2.offers[0].score).toBeGreaterThanOrEqual(90)
+    expect(round2.rerollAdvice).toBe('keep')
+  })
+
   it('uses per-card fallback stats when primary source omits an augment', () => {
     const primaryDetails = makeDetails('aram_mayhem', [
       {

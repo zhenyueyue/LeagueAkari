@@ -229,6 +229,14 @@ export interface ChampionAbilityBuild {
   performance: ChampionRecommendationPerformance
 }
 
+export interface ChampionAugmentStageStat {
+  stage: number
+  hexScore: number | null
+  winRate: number | null
+  deltaWinRate: number | null
+  games: number | null
+}
+
 export interface ChampionAugment {
   augmentId: number
   tier: number | null
@@ -238,6 +246,9 @@ export interface ChampionAugment {
   performance: ChampionRecommendationPerformance
   popularity: number | null
   bestChampionIds: number[]
+  /** Hexdata per-round HexScore keyed by 1-based offer stage (第几手). */
+  stageScores?: Record<number, number>
+  stageStats?: ChampionAugmentStageStat[]
 }
 
 export interface ChampionPositionStats {

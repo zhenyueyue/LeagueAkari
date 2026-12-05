@@ -135,6 +135,26 @@ export function parseHexdataAugmentPairs(
   return pairs
 }
 
+function mapAugmentStages(row: Record<string, unknown>): HexdataAugmentRow['stages'] {
+  if (!Array.isArray(row.stages)) return undefined
+  const stages = row.stages.flatMap((entry) => {
+    const stageRow = asRecord(entry)
+    if (!stageRow) return []
+    const stage = asNumber(stageRow.stage)
+    if (stage === null || !Number.isInteger(stage) || stage < 1) return []
+    return [
+      {
+        stage,
+        hexScore: asNumber(stageRow.hexScore),
+        winRate: asNumber(stageRow.winRate),
+        deltaWinRate: asNumber(stageRow.deltaWinRate),
+        games: asNumber(stageRow.games)
+      }
+    ]
+  })
+  return stages.length ? stages : undefined
+}
+
 function mapAugment(row: Record<string, unknown>): HexdataAugmentRow | null {
   const augmentId = asId(row.augmentId)
   if (augmentId === null) return null
@@ -144,6 +164,7 @@ function mapAugment(row: Record<string, unknown>): HexdataAugmentRow | null {
     asNumber(row.pairWinRate) ??
     asNumber(row.winRate) ??
     (games !== null && wins !== null && games > 0 ? wins / games : null)
+  const stages = mapAugmentStages(row)
   return {
     augmentId,
     path: `/augment/${augmentId}`,
@@ -152,7 +173,8 @@ function mapAugment(row: Record<string, unknown>): HexdataAugmentRow | null {
     games,
     pickRate: asNumber(row.pickRate),
     hexScore: asNumber(row.hexScore),
-    rank: null
+    rank: null,
+    ...(stages ? { stages } : {})
   }
 }
 

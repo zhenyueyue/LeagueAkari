@@ -161,6 +161,29 @@ function tierToBaseScore(tier: number | null): number | null {
   return 30
 }
 
+
+/** Current Mayhem offer round = picks already taken + 1 (Hexdata stages are 1-based). */
+export function currentAugmentOfferStage(selectedAugmentIds: readonly number[]) {
+  return Math.min(6, Math.max(1, selectedAugmentIds.length + 1))
+}
+
+/** Prefer Hexdata per-round HexScore for this offer stage; fall back to overall performanceScore. */
+export function resolveAugmentPerformanceScore(
+  augment: ChampionAugment,
+  offerStage: number
+): number | null {
+  const staged = augment.stageScores?.[offerStage]
+  if (typeof staged === 'number' && Number.isFinite(staged) && staged > 0) return staged
+  if (
+    augment.performanceScore !== null &&
+    Number.isFinite(augment.performanceScore) &&
+    augment.performanceScore > 0
+  ) {
+    return augment.performanceScore
+  }
+  return null
+}
+
 function computeMayhemBaseScore(
   augment: ChampionAugment,
   baselineWinRate: number | null
@@ -316,20 +339,29 @@ function computeArenaBaseScore(
   }
 }
 
+/**
+ * Reroll from the *current* offer set only (scores already use this round's Hexdata stage
+ * HexScore when available). Conservative: one clearly strong card suppresses refresh.
+ *
+ * Thresholds (overlay 0–100 score, HexScore-aligned when Hexdata is the source):
+ * - any non-trap card ≥ {@link REROLL_KEEP_MIN_SCORE} → keep (do not recommend refresh)
+ * - max &lt; {@link REROLL_RECOMMENDED_MAX_SCORE} (or every card is a trap) → recommended
+ * - otherwise → consider
+ */
+export const REROLL_KEEP_MIN_SCORE = 70
+export const REROLL_RECOMMENDED_MAX_SCORE = 50
+
 function decideRerollAdvice(cards: readonly AugmentRecommendationCard[]): AugmentRerollAdvice {
   const scored = cards.filter((card) => card.score !== null)
   if (!scored.length) return 'keep'
 
   const maxScore = Math.max(...scored.map((card) => card.score!))
+  const hasStandout = scored.some((card) => !card.trap && card.score! >= REROLL_KEEP_MIN_SCORE)
   const allTraps = scored.every((card) => card.trap)
 
-  if (allTraps || maxScore < 44) {
-    return 'recommended'
-  }
-  if (maxScore < 55) {
-    return 'consider'
-  }
-  return 'keep'
+  if (hasStandout) return 'keep'
+  if (allTraps || maxScore < REROLL_RECOMMENDED_MAX_SCORE) return 'recommended'
+  return 'consider'
 }
 
 /** Score points a card must trail the remaining pool's mean by before a reroll is suggested. */
@@ -516,9 +548,26 @@ export function buildAugmentAdvisorResult(
     augmentMap.set(item.augmentId, item)
   }
 
+  const offerStage = currentAugmentOfferStage(selectedAugmentIds)
+
   const cards: AugmentRecommendationCard[] = input.offers.map((offer) => {
     const primaryAugment = augmentMap.get(offer.augmentId)
-    const augment = primaryAugment ?? offer.fallbackAugment ?? undefined
+    const rawAugment = primaryAugment ?? offer.fallbackAugment ?? undefined
+    const augment = rawAugment
+      ? {
+          ...rawAugment,
+          performanceScore: resolveAugmentPerformanceScore(rawAugment, offerStage),
+          performance: (() => {
+            const stageStat = rawAugment.stageStats?.find((item) => item.stage === offerStage)
+            if (!stageStat) return rawAugment.performance
+            return {
+              ...rawAugment.performance,
+              ...(stageStat.winRate !== null ? { winRate: stageStat.winRate } : {}),
+              ...(stageStat.games !== null ? { games: stageStat.games } : {})
+            }
+          })()
+        }
+      : undefined
     const cardSource = primaryAugment ? input.source : (offer.fallbackSource ?? input.source)
     const cardBaselineWinRate = primaryAugment
       ? baselineWinRate

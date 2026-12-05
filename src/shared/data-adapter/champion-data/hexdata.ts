@@ -30,6 +30,15 @@ export interface HexdataChampionRow {
   strengthTier: string | null
 }
 
+export interface HexdataAugmentStageStats {
+  /** 1-based offer round (第几手 / Hexdata `stages[].stage`). */
+  stage: number
+  hexScore: number | null
+  winRate: number | null
+  deltaWinRate: number | null
+  games: number | null
+}
+
 export interface HexdataAugmentRow {
   augmentId: number
   path: string
@@ -39,6 +48,8 @@ export interface HexdataAugmentRow {
   pickRate: number | null
   hexScore: number | null
   rank?: number | null
+  /** Per-round HexScore / WR from Hexdata `stages` when present. */
+  stages?: HexdataAugmentStageStats[]
 }
 
 export interface HexdataItemRow {
@@ -484,7 +495,17 @@ export function adaptHexdataDetails(
                 rank: augment.rank ?? index + 1
               },
               popularity: augment.pickRate,
-              bestChampionIds: []
+              bestChampionIds: [],
+              ...(augment.stages?.length
+                ? {
+                    stageScores: Object.fromEntries(
+                      augment.stages
+                        .filter((stage) => stage.hexScore !== null)
+                        .map((stage) => [stage.stage, stage.hexScore as number])
+                    ),
+                    stageStats: augment.stages
+                  }
+                : {})
             }))
           }
         : {}),

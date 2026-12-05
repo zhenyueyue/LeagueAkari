@@ -158,6 +158,8 @@ export class AugmentAdvisorController {
   /** Exact offers of the current round from the CN Tencent log; null when none / consumed. */
   private _logOffers: TencentLogOffers | null = null
   private _logPickSuppressUntil = 0
+  /** Bumped to drop in-flight publishes after a pick or newer offer round. */
+  private _publishSeq = 0
   private readonly _tencentLog: TencentLogAugmentSource
   private _tencentKeyIndex: {
     source: unknown
@@ -489,12 +491,16 @@ export class AugmentAdvisorController {
     )
   }
 
-  /** The Tencent log source only runs during ARAM Mayhem games; it checks setting/region itself. */
+  /**
+   * Keep the Tencent log tailed whenever the advisor is enabled (CN checks stay inside the source).
+   * Stopping it between Mayhem games seeks to EOF and drops the next game's first 693 offers —
+   * that was a common "only the first game/round shows the overlay" failure, especially with OCR off.
+   */
   private _watchTencentLog() {
     this._context.mobxUtils.reaction(
-      () => this._context.settings.enabled && this._context.state.activeMode === 'aram_mayhem',
-      (active) => {
-        if (active) {
+      () => this._context.settings.enabled,
+      (enabled) => {
+        if (enabled) {
           this._tencentLog.start()
         } else {
           this._tencentLog.stop()
@@ -503,6 +509,34 @@ export class AugmentAdvisorController {
       },
       { fireImmediately: true }
     )
+
+    this._context.mobxUtils.reaction(
+      () => this._context.state.activeMode,
+      (mode) => {
+        if (mode === 'aram_mayhem') {
+          this._flushPendingLogOffers()
+        }
+      }
+    )
+  }
+
+  /** Publish log offers that arrived before live mode was set, or that sat unseen after a restart. */
+  private _flushPendingLogOffers() {
+    if (this._context.state.previewActive) return
+    if (this._context.state.activeMode !== 'aram_mayhem') return
+    const pending =
+      this._freshLogOffers() ??
+      (this._tencentLog.healthy ? this._tencentLog.currentOffers : null)
+    if (!pending?.augmentIds.length) return
+    this._logOffers = pending
+    void this._publishLogOffers(
+      pending,
+      'aram_mayhem',
+      this._context.state.championId,
+      [],
+      [],
+      null
+    ).catch((error) => this._context.state.setLastError(formatError(error)))
   }
 
   private _resolveTencentKey(key: string): number | null {
@@ -517,7 +551,17 @@ export class AugmentAdvisorController {
     if (!this._logOffers) return null
     // Re-check freshness / health through the source (TTL, fallback after a failure).
     const current = this._tencentLog.currentOffers
-    return current === this._logOffers ? current : null
+    if (!current) return null
+    if (current === this._logOffers) return current
+    // Same round may be a new object after a soft log restart; compare ids.
+    if (
+      current.augmentIds.length === this._logOffers.augmentIds.length &&
+      current.augmentIds.every((id, index) => id === this._logOffers!.augmentIds[index])
+    ) {
+      this._logOffers = current
+      return current
+    }
+    return null
   }
 
   /** New exact offers (a new round or a reroll) from the Tencent log. */
@@ -525,9 +569,16 @@ export class AugmentAdvisorController {
     this._logOffers = offers
     if (!offers || this._context.state.previewActive) return
     this._logPickSuppressUntil = 0
+    this._publishSeq++
 
-    const mode = this._context.state.activeMode
-    if (!mode) return
+    let mode = this._context.state.activeMode ?? this._resolveModeFromLcu()
+    if (mode && mode !== this._context.state.activeMode) {
+      this._context.state.setActiveMode(mode)
+    }
+    // Mayhem overlay is the primary consumer of 693/694. Stash until live mode is known.
+    if (mode !== 'aram_mayhem') {
+      return
+    }
     const showing = this._context.state.result
     const ocrUsable =
       this._context.settings.autoOcrEnabled &&
@@ -540,11 +591,11 @@ export class AugmentAdvisorController {
     // - OCR cannot confirm the panel, or
     // - the League window is already in front (the show/hide gate still hides the window when
     //   it is not). Waiting for OCR on a static/misread band was a common "整轮不弹" cause.
+    // With OCR unavailable, always publish so later rounds are not stuck waiting for a scan.
     if ((showing && showing.offers.length) || !ocrUsable || gameInFront) {
       void this._publishLogOffers(offers, mode, this._context.state.championId, [], [], null).catch(
         (error) => this._context.state.setLastError(formatError(error))
       )
-      // Still nudge OCR so plaque anchors can snap to measured columns when the band is readable.
       if (ocrUsable) this._ocrRetriesLeft = Math.max(this._ocrRetriesLeft, 2)
     } else {
       this._ocrRetriesLeft = Math.max(this._ocrRetriesLeft, 2)
@@ -554,6 +605,7 @@ export class AugmentAdvisorController {
   /** The Tencent log reported which slot was picked: exact, replaces the cursor guess. */
   private _handleLogPick(pick: TencentLogPick) {
     this._logOffers = null
+    this._publishSeq++
     if (this._context.state.previewActive) return
     if (pick.augmentId !== null) {
       this._commitAutoPickedAugment(pick.augmentId, 'Tencent log')
@@ -572,6 +624,7 @@ export class AugmentAdvisorController {
     columnCenters: readonly number[],
     band: AugmentScreenBand | null
   ) {
+    const publishSeq = this._publishSeq
     const ids = logOffers.augmentIds
     const count = ids.length
     const ocrAnchorById = new Map<number, number>()
@@ -605,7 +658,7 @@ export class AugmentAdvisorController {
     const captureBand =
       band ?? this._context.state.result?.captureBand ?? this._lastOffers?.captureBand ?? null
     this._stabilizer.reset()
-    await this._evaluateAndPublish(mode, championId, 'log', offers, captureBand)
+    await this._evaluateAndPublish(mode, championId, 'log', offers, captureBand, publishSeq)
   }
 
   private async _checkOcrAvailability() {
@@ -722,7 +775,11 @@ export class AugmentAdvisorController {
         return
       }
 
+      const modeChanged = mode !== this._context.state.activeMode
       this._context.state.setActiveMode(mode)
+      if (modeChanged && mode === 'aram_mayhem') {
+        this._flushPendingLogOffers()
+      }
 
       const game = await this._context.gameClient.api.getAllGameData({ signal: abort.signal })
       this._pollFailures = 0
@@ -1036,7 +1093,8 @@ export class AugmentAdvisorController {
     championId: number | null,
     detectionSource: AugmentDetectionSource,
     offers: OfferInput[],
-    captureBand: AugmentScreenBand | null = null
+    captureBand: AugmentScreenBand | null = null,
+    publishSeq: number | null = null
   ) {
     // Keep each plaque where it already is while OCR only wobbles by a few pixels.
     const snappedAnchors = snapAnchorsToPrevious(
@@ -1116,6 +1174,11 @@ export class AugmentAdvisorController {
         recommendedItemIds: o.recommendedItemIds
       }))
     })
+
+    if (publishSeq !== null && publishSeq !== this._publishSeq) {
+      // A newer offer round or a pick landed while data was still loading — do not revive a stale panel.
+      return
+    }
 
     if (signature === this._lastPublishedSignature) {
       return
@@ -1577,7 +1640,8 @@ export class AugmentAdvisorController {
   }
 
   private _resolveModeFromLcu(): AugmentAdvisorMode | null {
-    const gameMode = this._context.leagueClient.data.gameflow.session?.gameData.queue.gameMode
+    const gameMode =
+      this._context.leagueClient.data.gameflow?.session?.gameData?.queue?.gameMode ?? null
     return mapGameModeToAdvisorMode(gameMode)
   }
 

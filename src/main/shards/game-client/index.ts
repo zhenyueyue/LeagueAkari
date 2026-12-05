@@ -158,6 +158,11 @@ export class GameClientMain implements IAkariShardInitDispose {
     return pids.some((pid) => isProcessForeground(pid))
   }
 
+  /** Drop cached game PIDs so the next probe re-enumerates (needed after remake / new process). */
+  invalidateGameClientPidCache() {
+    this._gameClientCachedRunningPids = []
+  }
+
   async isGameClientForegroundCached() {
     if (!NATIVE_SUPPORT.isProcessForeground.available) {
       return false
@@ -180,6 +185,16 @@ export class GameClientMain implements IAkariShardInitDispose {
     }
 
     return this._gameClientCachedRunningPids.some((pid) => isProcessForeground(pid))
+  }
+
+  /**
+   * Fresh PID enumeration + foreground check. Use after remake / InProgress / when a 693
+   * arrives while cached FG is still false — the cached list can keep a dead game-1 PID
+   * that is still "running" long enough to skip re-enumeration.
+   */
+  async isGameClientForegroundUncached() {
+    this.invalidateGameClientPidCache()
+    return this.isGameClientForegroundCached()
   }
 
   private async _setupState() {

@@ -87,15 +87,39 @@ public static class AkariFastFrameHelper {
   [DllImport("user32.dll")]
   private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
-  // True only when the League of Legends game window (not the desktop, a browser or the client)
-  // is the current foreground window.
+  // True only when the League of Legends *game* window (not the desktop, a browser or the UX
+  // client) is the current foreground window. After a remake the HWND/class can differ slightly
+  // from the previous process, so accept Riot* classes, a League title, or the game process name.
   public static bool IsLeagueGameForeground() {
     IntPtr hwnd = GetForegroundWindow();
     if (hwnd == IntPtr.Zero) return false;
 
     System.Text.StringBuilder className = new System.Text.StringBuilder(256);
-    if (GetClassName(hwnd, className, className.Capacity) > 0 && className.ToString() == "RiotWindowClass") {
-      return true;
+    if (GetClassName(hwnd, className, className.Capacity) > 0) {
+      string cn = className.ToString();
+      if (cn == "RiotWindowClass" || cn.StartsWith("Riot", StringComparison.OrdinalIgnoreCase)) {
+        return true;
+      }
+    }
+
+    System.Text.StringBuilder title = new System.Text.StringBuilder(512);
+    if (GetWindowText(hwnd, title, title.Capacity) > 0) {
+      string t = title.ToString();
+      // Game window title; exclude the UX client ("League of Legends (TM) Client" still matches —
+      // rely on process name below to reject LeagueClientUx when class/title are ambiguous).
+      if (t.IndexOf("League of Legends", StringComparison.OrdinalIgnoreCase) >= 0) {
+        uint titlePid;
+        GetWindowThreadProcessId(hwnd, out titlePid);
+        if (titlePid != 0) {
+          try {
+            using (System.Diagnostics.Process tp = System.Diagnostics.Process.GetProcessById((int)titlePid)) {
+              string pn = tp.ProcessName;
+              if (pn.StartsWith("LeagueClient", StringComparison.OrdinalIgnoreCase)) return false;
+              if (string.Equals(pn, "League of Legends", StringComparison.OrdinalIgnoreCase)) return true;
+            }
+          } catch { }
+        }
+      }
     }
 
     uint pid;
@@ -438,9 +462,17 @@ export class AugmentOcrExecutor {
    * Returns null when it cannot tell right now (unsupported platform or a scan is in flight).
    */
   async isGameForeground(): Promise<boolean | null> {
-    if (!this.isSupported() || this._busy) return null
+    if (!this.isSupported()) return null
+    // A scan in flight owns the worker pipe; caller should retry. Do not lie with `false`.
+    if (this._busy) return null
     const result = await this._sendCommand({ action: 'foreground' })
-    return result.ok && typeof result.foreground === 'boolean' ? result.foreground : null
+    if (!result.ok) {
+      this._logger.warn(
+        `Augment OCR foreground probe failed: ${result.error ?? this._lastWorkerError ?? 'unknown'}`
+      )
+      return null
+    }
+    return typeof result.foreground === 'boolean' ? result.foreground : null
   }
 
   resetFrameCache() {

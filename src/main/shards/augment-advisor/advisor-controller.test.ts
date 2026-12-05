@@ -39,6 +39,7 @@ function setup(scans: Array<Partial<AugmentOcrScanResult>>, championData?: unkno
   const queue = [...scans]
   const executor = {
     isSupported: () => true,
+    isGameForeground: vi.fn(async () => true as boolean | null),
     scanAugmentCards: vi.fn(async (options) => {
       calls.push(options)
       return scan(queue.shift() ?? { unchanged: true })
@@ -52,6 +53,11 @@ function setup(scans: Array<Partial<AugmentOcrScanResult>>, championData?: unkno
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     settings,
     state,
+    gameClient: {
+      invalidateGameClientPidCache: vi.fn(),
+      isGameClientForegroundCached: vi.fn(async () => false),
+      isGameClientForegroundUncached: vi.fn(async () => false)
+    },
     leagueClient: { data: { gameData: { augments: {} } } },
     extraAssets: {
       gtimg: {
@@ -72,7 +78,7 @@ function setup(scans: Array<Partial<AugmentOcrScanResult>>, championData?: unkno
   const controller = new AugmentAdvisorController(context as never, executor)
   const run = (championId: number | null = null) =>
     (controller as any)._runOcrScan('aram_mayhem', championId, false) as Promise<boolean>
-  return { state, calls, run, controller }
+  return { state, calls, run, controller, executor, context }
 }
 
 describe('AugmentAdvisorController OCR round handling', () => {
@@ -324,6 +330,28 @@ describe('AugmentAdvisorController Tencent log source', () => {
     state.setGameForeground(true)
     ;(controller as any)._onGameBecameForeground()
     expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1390, 2004, 1007, 3081])
+  })
+
+  it('remake: 693 with stale fg=false triggers uncached probe → FG true (t287u)', async () => {
+    const env = withLog([{ lines: OFFER_LINES }])
+    const { state, controller, emitOffers } = env
+    // Reach the OCR executor installed on the controller.
+    const fgMock = vi.fn(async () => true as boolean | null)
+    ;(controller as any)._ocrExecutor.isGameForeground = fgMock
+    ;(controller as any)._ocrExecutor.isSupported = () => true
+    state.setOcrAvailable(true)
+    state.setActiveMode(null)
+    state.setGameForeground(false)
+
+    state.setActiveMode('aram_mayhem')
+    emitOffers([1004, 1390, 2005])
+    await flush()
+    await flush()
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1004, 1390, 2005])
+    // Post-693 path schedules _probeForegroundNow; call it explicitly for the unit test.
+    await (controller as any)._probeForegroundNow('log-693', { uncached: true })
+    expect(fgMock).toHaveBeenCalled()
+    expect(state.gameForeground).toBe(true)
   })
 
 

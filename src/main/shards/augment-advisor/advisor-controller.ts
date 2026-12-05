@@ -478,7 +478,9 @@ export class AugmentAdvisorController {
           if ((mode ?? this._context.state.activeMode) === 'aram_mayhem') {
             this._flushPendingLogOffers()
           }
-          void this._refreshGameForeground()
+          // Remake starts a new League of Legends.exe — drop stale PIDs and probe immediately.
+          this._context.gameClient?.invalidateGameClientPidCache?.()
+          void this._probeForegroundNow('in-progress', { uncached: true })
           return
         }
         if (phase !== 'InProgress' && !this._context.state.previewActive) {
@@ -610,8 +612,9 @@ export class AugmentAdvisorController {
     // Waiting for FG/OCR here left game-2 remakes blank: OCR scans set FG without calling
     // _onGameBecameForeground, and the FG poller skipped while the OCR timer was armed, so a
     // 693 never became a result before the 694 cleared the stash (see t286u 19:31:59→19:32:25).
+    const fgBefore = this._context.state.gameForeground === true
     this._context.logger.info(
-      `Tencent log 693 publishing ${offers.augmentIds.length} offers (fg=${this._context.state.gameForeground})`
+      `Tencent log 693 publishing ${offers.augmentIds.length} offers (fg=${fgBefore})`
     )
     void this._publishLogOffers(offers, mode, this._context.state.championId, [], [], null).catch(
       (error) => this._context.state.setLastError(formatError(error))
@@ -621,6 +624,18 @@ export class AugmentAdvisorController {
       this._context.state.ocrAvailable &&
       this._ocrExecutor.isSupported()
     if (ocrUsable) this._ocrRetriesLeft = Math.max(this._ocrRetriesLeft, 2)
+
+    // t287u: remake left fg=false for the whole offer; do not wait for the next 400ms poll.
+    if (!fgBefore) {
+      this._context.gameClient?.invalidateGameClientPidCache?.()
+      void this._probeForegroundNow('log-693', { uncached: true }).then((fg) => {
+        if (fg !== true && this._context.state.result?.offers.length) {
+          this._context.logger.info(
+            'Augment shouldAutoShow blocked: gameForeground still false after 693 probe (offers present)'
+          )
+        }
+      })
+    }
   }
 
   /** The Tencent log reported which slot was picked: exact, replaces the cursor guess. */
@@ -714,29 +729,54 @@ export class AugmentAdvisorController {
    * never over the desktop or a browser after the player switches away.
    */
   private async _refreshGameForeground() {
-    if (this._checkingForeground) return
     if (!this._context.settings.enabled || !this._context.state.activeMode) {
       if (this._context.state.gameForeground) {
+        this._context.logger.info('Augment FG true→false (no activeMode / disabled)')
         this._context.state.setGameForeground(false)
       }
       return
     }
+    // When FG is already false (typical after TerminatedInError), force a fresh PID list —
+    // a stale cached game-1 PID can make every poll return false until remake cache empties.
+    const uncached = this._context.state.gameForeground !== true
+    await this._probeForegroundNow('poll', { uncached })
+  }
 
+  /**
+   * One FG probe. Used by the poller, InProgress re-arm, and immediately after a 693 that
+   * published while fg was still false (t287u 19:44:35).
+   */
+  private async _probeForegroundNow(
+    reason: string,
+    options: { uncached?: boolean } = {}
+  ): Promise<boolean | null> {
+    if (this._checkingForeground) {
+      this._context.logger.info(`Augment FG probe skipped (busy; reason=${reason})`)
+      return null
+    }
     this._checkingForeground = true
     try {
-      const foreground = await this._detectGameForeground()
-      if (foreground !== null && foreground !== this._context.state.gameForeground) {
+      const { foreground, source } = await this._detectGameForeground(options)
+      if (foreground === null) {
+        this._context.logger.info(
+          `Augment FG probe null (source=${source}; reason=${reason}; state=${this._context.state.gameForeground})`
+        )
+        return null
+      }
+      if (foreground !== this._context.state.gameForeground) {
         const wasInFront = this._context.state.gameForeground === true
         this._context.state.setGameForeground(foreground)
-        // Offers that arrived while the game was in the background never published (overlay must
-        // stay hidden then). When focus returns mid-offer, publish the pending log round / arm OCR
-        // so the overlay can appear without waiting for a new rising edge from the log.
+        this._context.logger.info(
+          `Augment FG ${wasInFront ? 'true' : 'false'}→${foreground ? 'true' : 'false'} (source=${source}; reason=${reason})`
+        )
         if (foreground && !wasInFront) {
           this._onGameBecameForeground()
         }
       }
+      return foreground
     } catch (error) {
       this._context.logger.warn(`Failed to check game foreground: ${formatError(error)}`)
+      return null
     } finally {
       this._checkingForeground = false
     }
@@ -748,7 +788,11 @@ export class AugmentAdvisorController {
     const mode = this._context.state.activeMode
     if (!mode) return
 
+    const hasResult = Boolean(this._context.state.result?.offers.length)
     const logOffers = this._freshLogOffers()
+    this._context.logger.info(
+      `Augment FG rose: hasResult=${hasResult}; pendingLog=${Boolean(logOffers?.augmentIds.length)}`
+    )
     if (logOffers) {
       void this._publishLogOffers(logOffers, mode, this._context.state.championId, [], [], null).catch(
         (error) => this._context.state.setLastError(formatError(error))
@@ -767,22 +811,29 @@ export class AugmentAdvisorController {
     }
   }
 
-  private async _detectGameForeground(): Promise<boolean | null> {
-    if (NATIVE_SUPPORT.isProcessForeground.available) {
-      return this._context.gameClient.isGameClientForegroundCached()
-    }
-
-    // Only ask the OCR worker when it actually came up. Do not skip merely because an OCR
-    // *timer* is scheduled — that left FG stuck false for the whole offer loop after remakes.
-    if (this._ocrExecutor.isSupported() && this._context.state.ocrAvailable) {
-      if (this._ocrScanning) {
-        return null
+  private async _detectGameForeground(
+    options: { uncached?: boolean } = {}
+  ): Promise<{ foreground: boolean | null; source: string }> {
+    if (NATIVE_SUPPORT.isProcessForeground.available && this._context.gameClient) {
+      if (options.uncached && this._context.gameClient.isGameClientForegroundUncached) {
+        const foreground = await this._context.gameClient.isGameClientForegroundUncached()
+        return { foreground, source: 'native-uncached' }
       }
-      return this._ocrExecutor.isGameForeground()
+      const foreground = await this._context.gameClient.isGameClientForegroundCached()
+      return { foreground, source: 'native-cached' }
     }
 
-    // No reliable probe: allow show when offers exist.
-    return true
+    if (this._ocrExecutor.isSupported() && this._context.state.ocrAvailable) {
+      // Prefer a lightweight foreground IPC even while a scan is finishing: if the worker is
+      // busy we get null and retry on the next poll / post-693 probe instead of writing false.
+      if (this._ocrScanning) {
+        return { foreground: null, source: 'ocr-scanning' }
+      }
+      const foreground = await this._ocrExecutor.isGameForeground()
+      return { foreground, source: 'ocr' }
+    }
+
+    return { foreground: true, source: 'fallback-allow' }
   }
 
   private async _poll() {
@@ -805,6 +856,8 @@ export class AugmentAdvisorController {
       this._context.state.setActiveMode(mode)
       if (modeChanged && mode === 'aram_mayhem') {
         this._flushPendingLogOffers()
+        this._context.gameClient?.invalidateGameClientPidCache?.()
+        void this._probeForegroundNow('live-mode-engage', { uncached: true })
       }
 
       const game = await this._context.gameClient.api.getAllGameData({ signal: abort.signal })
@@ -945,10 +998,14 @@ export class AugmentAdvisorController {
         !NATIVE_SUPPORT.isProcessForeground.available
       ) {
         const wasInFront = this._context.state.gameForeground === true
-        this._context.state.setGameForeground(scan.gameForeground)
-        // OCR scans are often the only FG edge after a remake (dedicated poller may be busy).
-        if (scan.gameForeground && !wasInFront) {
-          this._onGameBecameForeground()
+        if (scan.gameForeground !== wasInFront) {
+          this._context.state.setGameForeground(scan.gameForeground)
+          this._context.logger.info(
+            `Augment FG ${wasInFront ? 'true' : 'false'}→${scan.gameForeground ? 'true' : 'false'} (source=ocr-scan)`
+          )
+          if (scan.gameForeground && !wasInFront) {
+            this._onGameBecameForeground()
+          }
         }
       }
 

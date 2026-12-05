@@ -200,10 +200,21 @@ export class AkariAugmentOverlayWindow extends BaseAkariWindow<
       () => shouldAutoShow.get(),
       (shouldShow) => {
         if (shouldShow) {
+          this._logger.info('Augment overlay shouldAutoShow=true → show')
           this._syncWindowPlacement()
           this.show(true)
           this._applyOverlayBehavior()
         } else {
+          const advisor = this._context.augmentAdvisor.state
+          if (advisor.result?.offers.length && !advisor.gameForeground) {
+            this._logger.info(
+              'Augment overlay shouldAutoShow=false (gameForeground=false; offers present)'
+            )
+          } else if (advisor.result?.offers.length) {
+            this._logger.info(
+              `Augment overlay shouldAutoShow=false (fg=${advisor.gameForeground}; offers=${advisor.result.offers.length}; ready=${this.state.ready})`
+            )
+          }
           this.hide()
         }
       },

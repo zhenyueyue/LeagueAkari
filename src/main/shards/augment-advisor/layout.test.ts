@@ -5,10 +5,10 @@ import {
   AUGMENT_CARD_TOP_Y,
   AUGMENT_PLAQUE_BOTTOM_Y,
   AUGMENT_PLAQUE_HEIGHT_Y,
+  AUGMENT_OVERLAY_BOTTOM_Y,
   AUGMENT_PLAQUE_TOP_Y,
   AUGMENT_SLOT_CENTERS_IN_BAND,
   DEFAULT_AUGMENT_CAPTURE_BAND,
-  OVERLAY_STATUS_STRIP_HEIGHT,
   augmentSlotAnchors,
   computeAugmentCaptureBand,
   computeAugmentOverlayBounds,
@@ -19,10 +19,10 @@ import {
 const CALIBRATION = {
   width: 2048,
   height: 1152,
-  // Card chrome from the CN Mayhem shot; plaque band extended to fill the card bottom.
+  // Card chrome from the CN Mayhem shot; plaque band extended for larger type.
   cardTopY: 205,
   cardBottomY: 748,
-  plaqueBoxTopY: 576,
+  plaqueBoxTopY: 562, // ≈0.488 * 1152
   plaqueBoxBottomY: 740,
   descriptionTextBottomY: 552
 }
@@ -41,17 +41,16 @@ describe('augment overlay layout (recalibrated from CN Mayhem screenshot)', () =
     expect(AUGMENT_PLAQUE_HEIGHT_Y).toBeCloseTo(AUGMENT_PLAQUE_BOTTOM_Y - AUGMENT_PLAQUE_TOP_Y, 5)
   })
 
-  it('covers from the card top down through plaques and a bottom status-crest strip', () => {
+  it('covers from the card top down past C keys for a crest above the teal reroll', () => {
     const bounds = computeAugmentOverlayBounds({ x: 0, y: 0, width: 1920, height: 1080 })!
     const band = computeAugmentCaptureBand(1920, 1080)!
     expect(bounds.x).toBe(band.x)
     expect(bounds.width).toBe(band.width)
     expect(bounds.y).toBe(Math.round(1080 * AUGMENT_CARD_TOP_Y))
-    // Window ends below the card bottom enough for the crest, still above deep HUD chrome.
-    expect(bounds.y + bounds.height).toBeGreaterThan(Math.round(1080 * AUGMENT_PLAQUE_BOTTOM_Y))
-    expect(bounds.y + bounds.height).toBeLessThanOrEqual(
-      Math.round(1080 * AUGMENT_CARD_BOTTOM_Y) + OVERLAY_STATUS_STRIP_HEIGHT
-    )
+    expect(bounds.y + bounds.height).toBe(Math.round(1080 * AUGMENT_OVERLAY_BOTTOM_Y))
+    // Crest strip is below C keys (0.725) and above teal reroll (~0.783).
+    expect(AUGMENT_OVERLAY_BOTTOM_Y).toBeGreaterThan(0.725)
+    expect(AUGMENT_OVERLAY_BOTTOM_Y).toBeLessThan(0.78)
   })
 
   it('places the plaque block inside the empty description area, below the OCR title band', () => {
@@ -118,7 +117,7 @@ describe('augment card slot centers (3-card and 4-card)', () => {
       expect(slots[index]).toBeCloseTo(expected, 2)
     })
     expect(AUGMENT_CARD_TOP_Y).toBeCloseTo(0.178, 3)
-    expect(AUGMENT_PLAQUE_TOP_Y).toBeCloseTo(0.5, 3)
+    expect(AUGMENT_PLAQUE_TOP_Y).toBeCloseTo(0.488, 3)
     expect(AUGMENT_PLAQUE_BOTTOM_Y).toBeCloseTo(0.642, 3)
     expect(AUGMENT_CARD_BOTTOM_Y).toBeCloseTo(0.65, 3)
   })

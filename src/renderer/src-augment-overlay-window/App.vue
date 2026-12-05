@@ -12,8 +12,8 @@
       No horizontal padding, so a card's `left: anchorX%` maps onto the card band.
     -->
     <div v-if="result && isAlignedMode" class="fixed inset-0">
-      <!-- Bottom centered Hextech status crest (under cards, above C / reroll) -->
-      <div class="absolute right-0 bottom-0 left-0 flex justify-center pb-0.5">
+      <!-- Status crest below C keycaps, above teal reroll (window bottom ≈0.762) -->
+      <div class="absolute right-0 bottom-0 left-0 z-20 flex justify-center pb-0.5">
         <div
           class="hex-status-bar inline-flex items-center gap-2.5 px-5 py-1 text-xs text-slate-100"
           :class="statusBarToneClass(result.rerollAdvice)"
@@ -90,8 +90,8 @@
       </div>
 
       <!--
-        Plaque strip fills the lower card body (AUGMENT_PLAQUE_TOP_Y..BOTTOM_Y ≈ 0.500..0.642).
-        Bottom inset leaves room for the status crest under the cards.
+        Plaque strip fills the lower card body (AUGMENT_PLAQUE_TOP_Y..BOTTOM_Y ≈ 0.488..0.642).
+        Bottom inset (~20.5% of window) clears C keys; crest sits under C, above teal reroll.
       -->
       <div
         class="absolute right-0 left-0 overflow-hidden"
@@ -133,9 +133,9 @@
           <div class="hex-frame p-[1.5px]" :class="frameGradientClass(card)">
             <!-- Inner deep Hextech panel -->
             <div
-              class="hex-inner relative flex max-h-[220px] min-h-0 flex-col justify-between overflow-hidden px-2.5 pt-2 pb-1.5 text-slate-100"
+              class="hex-inner relative flex max-h-[260px] min-h-0 flex-col justify-between overflow-hidden px-2.5 pt-2.5 pb-2 text-slate-100"
               :class="innerToneClass(card)"
-              style="height: min(100%, 200px)"
+              style="height: min(100%, 240px)"
             >
               <!-- Subtle corner tech accents -->
               <span class="hex-corner-tl" :class="cornerAccentClass(card)" />
@@ -149,11 +149,11 @@
                 <!-- Hexagonal tier badge -->
                 <div
                   v-if="card.grade"
-                  class="hex-grade-outer flex h-11 w-10 shrink-0 items-center justify-center p-[1.5px]"
+                  class="hex-grade-outer flex h-12 w-11 shrink-0 items-center justify-center p-[1.5px]"
                   :class="gradeOuterClass(card.grade)"
                 >
                   <div
-                    class="hex-grade-inner flex h-full w-full items-center justify-center font-mono text-xl font-black"
+                    class="hex-grade-inner flex h-full w-full items-center justify-center font-mono text-2xl font-black"
                     :class="gradeInnerClass(card.grade)"
                   >
                     {{ card.grade }}
@@ -165,12 +165,12 @@
                   <div class="flex items-center justify-between gap-1.5">
                     <template v-if="result.mode === 'arena' && card.averagePlacement !== null">
                       <div class="flex items-baseline gap-1.5">
-                        <span class="text-2xl leading-none font-black tracking-tight text-white">
+                        <span class="text-[1.65rem] leading-none font-black tracking-tight text-white">
                           #{{ card.averagePlacement.toFixed(2) }}
                         </span>
                         <span
                           v-if="card.placementDelta !== null"
-                          class="rounded px-1.5 py-0.5 text-[11px] leading-none font-extrabold"
+                          class="rounded px-1.5 py-0.5 text-xs leading-none font-extrabold"
                           :class="
                             card.placementDelta >= 0
                               ? 'bg-emerald-500/20 text-emerald-300'
@@ -185,12 +185,12 @@
 
                     <template v-else-if="card.winRate !== null">
                       <div class="flex items-baseline gap-1.5">
-                        <span class="text-2xl leading-none font-black tracking-tight text-white">
+                        <span class="text-[1.65rem] leading-none font-black tracking-tight text-white">
                           {{ formatPercent(card.winRate) }}
                         </span>
                         <span
                           v-if="card.winRateDelta !== null"
-                          class="rounded px-1.5 py-0.5 text-[11px] leading-none font-extrabold"
+                          class="rounded px-1.5 py-0.5 text-xs leading-none font-extrabold"
                           :class="
                             card.winRateDelta >= 0
                               ? 'bg-emerald-500/20 text-emerald-300'
@@ -205,14 +205,14 @@
 
                     <span
                       v-if="card.score !== null"
-                      class="shrink-0 font-mono text-xs font-bold text-amber-200/90"
+                      class="shrink-0 font-mono text-sm font-bold text-amber-200/90"
                     >
                       {{ t('augmentAdvisor.card.score', { score: Math.round(card.score) }) }}
                     </span>
                   </div>
 
                   <!-- Name + games -->
-                  <div class="mt-1 flex items-center justify-between gap-2 text-[11px]">
+                  <div class="mt-1 flex items-center justify-between gap-2 text-xs">
                     <div class="flex min-w-0 items-center gap-1.5 text-slate-300/85">
                       <span class="truncate font-medium text-slate-200">
                         {{ resolveAugmentName(card) }}
@@ -234,13 +234,13 @@
 
                     <span
                       v-if="card.rerollSuggested"
-                      class="shrink-0 rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] leading-none font-bold text-amber-200 ring-1 ring-amber-300/50"
+                      class="shrink-0 rounded bg-amber-400/20 px-1.5 py-0.5 text-[11px] leading-none font-bold text-amber-200 ring-1 ring-amber-300/50"
                     >
                       ↻ {{ t('augmentAdvisor.card.rerollSuggested') }}
                     </span>
                     <span
                       v-else-if="card.ownedPairEffect != null"
-                      class="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold ring-1"
+                      class="shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] leading-none font-bold ring-1"
                       :class="pairBadgeClass(card.ownedPairEffect)"
                     >
                       ✦
@@ -252,14 +252,14 @@
                     </span>
                     <span
                       v-else-if="card.synergyBonus > 0 && card.synergyMatches.length > 0"
-                      class="shrink-0 rounded bg-cyan-400/20 px-1.5 py-0.5 text-[10px] leading-none font-bold text-cyan-200 ring-1 ring-cyan-300/40"
+                      class="shrink-0 rounded bg-cyan-400/20 px-1.5 py-0.5 text-[11px] leading-none font-bold text-cyan-200 ring-1 ring-cyan-300/40"
                     >
                       ✦ +{{ card.synergyBonus.toFixed(1) }}
                       {{ t(`augmentAdvisor.synergyTags.${card.synergyMatches[0]?.tag ?? 'crit'}`) }}
                     </span>
                     <span
                       v-else-if="card.rerollUpgradeChance !== null"
-                      class="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold [font-variant-numeric:tabular-nums]"
+                      class="shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] leading-none font-bold [font-variant-numeric:tabular-nums]"
                       :class="rerollUpgradeBadgeClass(card.rerollUpgradeChance)"
                     >
                       {{
@@ -273,7 +273,7 @@
                   <!-- Extra stats: pick / rank when available -->
                   <div
                     v-if="card.pickRate != null || card.sourceRank != null"
-                    class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-300/90 [font-variant-numeric:tabular-nums]"
+                    class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-slate-300/90 [font-variant-numeric:tabular-nums]"
                   >
                     <span v-if="card.pickRate != null && card.pickRate > 0">
                       {{ t('augmentAdvisor.card.pickRate', { rate: formatPercent(card.pickRate) }) }}
@@ -287,10 +287,10 @@
 
               <!-- Uniform no-data state -->
               <div v-else class="flex flex-1 flex-col items-center justify-center gap-0.5">
-                <div class="max-w-full truncate text-xs font-bold text-slate-200">
+                <div class="max-w-full truncate text-sm font-bold text-slate-200">
                   {{ resolveAugmentName(card) }}
                 </div>
-                <div class="text-[11px] text-slate-400">
+                <div class="text-xs text-slate-400">
                   {{ t('augmentAdvisor.card.noData') }}
                 </div>
               </div>
@@ -665,14 +665,14 @@ const alignedCardWidthClass = computed(() => {
   return 'w-[17.8%] min-w-44 max-w-[28rem]'
 })
 
-/** Plaque strip height + bottom inset for the status crest under the cards. */
+/** Plaque strip: bottom inset leaves room for C keys + crest above the teal reroll. */
 const alignedPlaqueStripStyle = computed(() => {
-  // Crest strip ≈36px; keep plaques ending on AUGMENT_PLAQUE_BOTTOM_Y inside the window.
+  // Inset = (OVERLAY_BOTTOM 0.762 - PLAQUE_BOTTOM 0.642) / windowHeight 0.584 ≈ 20.5%.
   return {
-    bottom: '36px',
-    height: '30%',
-    minHeight: '110px',
-    maxHeight: '220px'
+    bottom: '20.5%',
+    height: '32%',
+    minHeight: '130px',
+    maxHeight: '260px'
   }
 })
 

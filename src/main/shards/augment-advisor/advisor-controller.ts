@@ -600,29 +600,27 @@ export class AugmentAdvisorController {
     }
     // Mayhem overlay is the primary consumer of 693/694. Stash until live mode is known.
     if (mode !== 'aram_mayhem') {
+      this._context.logger.info(
+        `Tencent log 693 stashed (mode=${mode ?? 'null'}); waiting for Mayhem engage`
+      )
       return
     }
-    const showing = this._context.state.result
+
+    // Always publish exact log ids. Visibility is gated by shouldAutoShow (gameForeground).
+    // Waiting for FG/OCR here left game-2 remakes blank: OCR scans set FG without calling
+    // _onGameBecameForeground, and the FG poller skipped while the OCR timer was armed, so a
+    // 693 never became a result before the 694 cleared the stash (see t286u 19:31:59→19:32:25).
+    this._context.logger.info(
+      `Tencent log 693 publishing ${offers.augmentIds.length} offers (fg=${this._context.state.gameForeground})`
+    )
+    void this._publishLogOffers(offers, mode, this._context.state.championId, [], [], null).catch(
+      (error) => this._context.state.setLastError(formatError(error))
+    )
     const ocrUsable =
       this._context.settings.autoOcrEnabled &&
       this._context.state.ocrAvailable &&
       this._ocrExecutor.isSupported()
-    const gameInFront = this._context.state.gameForeground === true
-
-    // Publish as soon as we have exact ids when:
-    // - the overlay is already up (reroll), or
-    // - OCR cannot confirm the panel, or
-    // - the League window is already in front (the show/hide gate still hides the window when
-    //   it is not). Waiting for OCR on a static/misread band was a common "整轮不弹" cause.
-    // With OCR unavailable, always publish so later rounds are not stuck waiting for a scan.
-    if ((showing && showing.offers.length) || !ocrUsable || gameInFront) {
-      void this._publishLogOffers(offers, mode, this._context.state.championId, [], [], null).catch(
-        (error) => this._context.state.setLastError(formatError(error))
-      )
-      if (ocrUsable) this._ocrRetriesLeft = Math.max(this._ocrRetriesLeft, 2)
-    } else {
-      this._ocrRetriesLeft = Math.max(this._ocrRetriesLeft, 2)
-    }
+    if (ocrUsable) this._ocrRetriesLeft = Math.max(this._ocrRetriesLeft, 2)
   }
 
   /** The Tencent log reported which slot was picked: exact, replaces the cursor guess. */
@@ -632,6 +630,10 @@ export class AugmentAdvisorController {
     if (this._context.state.previewActive) return
     if (pick.augmentId !== null) {
       this._commitAutoPickedAugment(pick.augmentId, 'Tencent log')
+    } else {
+      this._context.logger.info(
+        `Tencent log 694 pick index=${pick.index} with no matching offers (overlay may never have published)`
+      )
     }
     this._logPickSuppressUntil = Date.now() + LOG_PICK_OCR_SUPPRESS_MS
     this._stabilizer.reset()
@@ -770,18 +772,16 @@ export class AugmentAdvisorController {
       return this._context.gameClient.isGameClientForegroundCached()
     }
 
-    // Only ask the OCR worker when it actually came up. A dead worker (e.g. EncodedCommand
-    // argv overflow) used to return null forever, leaving gameForeground stuck false so the
-    // overlay never auto-showed after the first game cleared it.
+    // Only ask the OCR worker when it actually came up. Do not skip merely because an OCR
+    // *timer* is scheduled — that left FG stuck false for the whole offer loop after remakes.
     if (this._ocrExecutor.isSupported() && this._context.state.ocrAvailable) {
-      if (this._ocrTimer || this._ocrScanning) {
+      if (this._ocrScanning) {
         return null
       }
       return this._ocrExecutor.isGameForeground()
     }
 
-    // No reliable probe: allow show when offers exist. The overlay is still click-through and
-    // only useful over the game; hiding forever without a probe was worse (game 2+ blank).
+    // No reliable probe: allow show when offers exist.
     return true
   }
 
@@ -944,7 +944,12 @@ export class AugmentAdvisorController {
         typeof scan.gameForeground === 'boolean' &&
         !NATIVE_SUPPORT.isProcessForeground.available
       ) {
+        const wasInFront = this._context.state.gameForeground === true
         this._context.state.setGameForeground(scan.gameForeground)
+        // OCR scans are often the only FG edge after a remake (dedicated poller may be busy).
+        if (scan.gameForeground && !wasInFront) {
+          this._onGameBecameForeground()
+        }
       }
 
       // The game is not in front: do not treat the missing cards as "closed" (that would record a

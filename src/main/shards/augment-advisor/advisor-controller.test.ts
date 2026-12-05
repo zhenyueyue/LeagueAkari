@@ -284,11 +284,46 @@ describe('AugmentAdvisorController Tencent log source', () => {
     expect(state.result?.offers.map((o) => o.anchorX)).toEqual([0.278, 0.5, 0.723])
   })
 
-  it('still waits for OCR when the game is not in front yet', async () => {
+  it('publishes log offers even when the game is not in front yet (show gated by FG)', async () => {
     const { state, emitOffers } = withLog([{ lines: OFFER_LINES }])
     state.setGameForeground(false)
+    state.setOcrAvailable(true)
     emitOffers([1007, 3081, 2005])
+    await flush()
+    await flush()
+    // Result is ready; overlay window stays hidden until gameForeground flips true.
+    expect(state.result?.detectionSource).toBe('log')
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
+  })
+
+  it('remake: TerminatedInError clear then new 693 publishes without waiting for FG', async () => {
+    const { state, controller, emitOffers, emitPick } = withLog([{ lines: OFFER_LINES }])
+    state.setGameForeground(true)
+    state.setOcrAvailable(true)
+    emitOffers([1007, 3081, 2005])
+    await flush()
+    await flush()
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
+    emitPick(1)
     expect(state.result).toBeNull()
+
+    // Simulate end-of-game teardown (WaitingForStats / TerminatedInError).
+    state.setActiveMode(null)
+    state.setGameForeground(false)
+    ;(controller as any)._logOffers = null
+
+    // Next game: InProgress re-arm + 693 while FG still false (OCR loop has not edged yet).
+    state.setActiveMode('aram_mayhem')
+    emitOffers([1390, 2004, 1007, 3081])
+    await flush()
+    await flush()
+    expect(state.result?.detectionSource).toBe('log')
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1390, 2004, 1007, 3081])
+
+    // When FG returns, overlay can show from the already-published result.
+    state.setGameForeground(true)
+    ;(controller as any)._onGameBecameForeground()
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1390, 2004, 1007, 3081])
   })
 
 

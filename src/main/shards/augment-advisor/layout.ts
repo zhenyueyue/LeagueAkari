@@ -51,10 +51,10 @@ export const AUGMENT_CARD_BOTTOM_Y = 0.65
 
 /**
  * Top of the plaque area inside the card (below the body text "获得…").
- * Recalibrated for fuller plaques: ≈ 0.500 (was 0.522 / 601px on 1152).
+ * Raised slightly for larger type at 1440p (t286u): ≈ 0.488.
  * Still below the description text bottom (~0.479) so name/body stay readable.
  */
-export const AUGMENT_PLAQUE_TOP_Y = 0.5
+export const AUGMENT_PLAQUE_TOP_Y = 0.488
 
 /**
  * Bottom of the plaque area, hugging the card frame above the C / cost control.
@@ -63,11 +63,23 @@ export const AUGMENT_PLAQUE_TOP_Y = 0.5
 export const AUGMENT_PLAQUE_BOTTOM_Y = 0.642
 
 /**
- * Room below the plaque band for the status crest (mode / HEXDATA / pool), in DIPs.
- * Crest sits under the card row, above the C / reroll controls — not above the cards.
+ * Bottom of the per-card C / cost keycap row (fraction of client height).
+ * Measured ≈ 1045/1440 ≈ 0.725 on the t286u 4-card 2560×1440 shot.
+ */
+export const AUGMENT_C_KEY_BOTTOM_Y = 0.725
+
+/**
+ * Bottom of the overlay window / status crest strip (fraction of client height).
+ * Crest sits *below* the C keycaps and *above* the teal reroll button
+ * (teal top ≈ 1127/1440 ≈ 0.783 on t286u).
+ */
+export const AUGMENT_OVERLAY_BOTTOM_Y = 0.762
+
+/**
+ * Status crest strip height in DIPs (mode / HEXDATA / pool / 建议刷新).
  * Per-card plaques stay INSIDE the description area (see AUGMENT_PLAQUE_*_Y).
  */
-export const OVERLAY_STATUS_STRIP_HEIGHT = 36
+export const OVERLAY_STATUS_STRIP_HEIGHT = 34
 
 /**
  * Horizontal center of each augment card as a fraction of the OCR / overlay capture band (0 = band
@@ -117,9 +129,8 @@ export function computeAugmentCaptureBand(
 
 /**
  * Overlay window rect (in DIPs, absolute screen coordinates) for the aligned mode.
- * Horizontally it spans the card band (so per-card `anchorX` fractions map onto the window width);
- * vertically it runs from the card top down through the plaque band and a bottom status-crest
- * strip (below the cards, above the C / reroll controls).
+ * Horizontally it spans the card band; vertically from the card top down past the C keycaps
+ * so the status crest can sit below the C row and above the teal reroll button.
  */
 export function computeAugmentOverlayBounds(display: {
   x: number
@@ -131,11 +142,7 @@ export function computeAugmentOverlayBounds(display: {
   if (!band) return null
 
   const top = Math.round(display.height * AUGMENT_CARD_TOP_Y)
-  // Crest rides under the cards; keep it above typical C-key / reroll controls (~card bottom + a few px).
-  const bottom = Math.min(
-    Math.round(display.height * AUGMENT_CARD_BOTTOM_Y) + OVERLAY_STATUS_STRIP_HEIGHT,
-    Math.round(display.height * (AUGMENT_CARD_BOTTOM_Y + 0.028))
-  )
+  const bottom = Math.round(display.height * AUGMENT_OVERLAY_BOTTOM_Y)
   const y = Math.max(0, top)
   return {
     x: display.x + band.x,
@@ -152,8 +159,8 @@ export function computeAugmentOverlayBounds(display: {
  */
 export function computeAugmentPlaqueBlockHeight(clientHeight: number): number {
   const raw = Math.round(clientHeight * AUGMENT_PLAQUE_HEIGHT_Y)
-  // Taller clamp so WR + HexScore + pick + synergy/items fit when filling the card bottom.
-  return Math.max(110, Math.min(220, raw))
+  // Taller clamp for larger 1440p type (WR + HexScore + pick + synergy/items).
+  return Math.max(130, Math.min(260, raw))
 }
 
 /**
@@ -162,11 +169,7 @@ export function computeAugmentPlaqueBlockHeight(clientHeight: number): number {
  * helper so a future window that extends to the card frame bottom can still pin the plaque.
  */
 export function computeAugmentPlaqueBottomInset(clientHeight: number): number {
-  const boundsBottom =
-    Math.min(
-      Math.round(clientHeight * AUGMENT_CARD_BOTTOM_Y) + OVERLAY_STATUS_STRIP_HEIGHT,
-      Math.round(clientHeight * (AUGMENT_CARD_BOTTOM_Y + 0.028))
-    )
+  const boundsBottom = Math.round(clientHeight * AUGMENT_OVERLAY_BOTTOM_Y)
   const plaqueBottom = Math.round(clientHeight * AUGMENT_PLAQUE_BOTTOM_Y)
   return Math.max(0, boundsBottom - plaqueBottom)
 }

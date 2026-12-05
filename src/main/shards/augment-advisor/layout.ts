@@ -1,7 +1,11 @@
 /**
  * Fixed layout of the augment selection screen, as fractions of the game client size. Everything the
- * overlay needs (OCR capture band, overlay window rect) is derived from these constants and the
- * display size only, never from per-frame OCR bounding boxes, so the overlay cannot jump around.
+ * overlay needs (OCR capture band, overlay window rect, plaque band) is derived from these constants
+ * and the display size only, never from per-frame OCR bounding boxes, so the overlay cannot jump.
+ *
+ * Fractions were recalibrated from a real CN Mayhem offer screenshot (2048×1152 client): three cards
+ * 穿针引线 / 杀戮时间到了 / 狙神飞星, with the empty description area of the first card marked as the
+ * plaque target (below the body text, above the bottom gold bar / cost control).
  */
 
 export interface NormalizedRoi {
@@ -33,15 +37,39 @@ export const DEFAULT_AUGMENT_CAPTURE_BAND: NormalizedRoi = {
   h: 0.11
 }
 
-/** Top edge of the augment cards (fraction of client height). */
-export const AUGMENT_CARD_TOP_Y = 0.175
-/** Bottom edge of the augment cards (fraction of client height); the collapse button sits below. */
-export const AUGMENT_CARD_BOTTOM_Y = 0.68
+/**
+ * Top edge of the augment card chrome (fraction of client height).
+ * Measured ≈ 205/1152 ≈ 0.178 on the calibration shot.
+ */
+export const AUGMENT_CARD_TOP_Y = 0.178
+
+/**
+ * Bottom edge of the augment card frame / gold bar (fraction of client height).
+ * Measured ≈ 748/1152 ≈ 0.650. The cost / reroll control sits just below this.
+ */
+export const AUGMENT_CARD_BOTTOM_Y = 0.65
+
+/**
+ * Top of the empty description area inside the card where the plaque should sit
+ * (below the body text "获得…"). Measured ≈ 601/1152 ≈ 0.522.
+ */
+export const AUGMENT_PLAQUE_TOP_Y = 0.522
+
+/**
+ * Bottom of the plaque area (above the card's bottom gold bar / cost control).
+ * Measured ≈ 732/1152 ≈ 0.635 from the dashed target box.
+ */
+export const AUGMENT_PLAQUE_BOTTOM_Y = 0.635
+
 /**
  * Room above the card top reserved for the status crest, in DIPs. Per-card plaques sit INSIDE the
- * bottom of each card, so they never overlap the OCR title band (y 0.36..0.47).
+ * empty description area at the bottom of each card (see AUGMENT_PLAQUE_*_Y), so they never cover
+ * the icon, title, or OCR title band (y 0.36..0.47).
  */
 export const OVERLAY_STATUS_STRIP_HEIGHT = 40
+
+/** Plaque band height as a fraction of client height (description empty area). */
+export const AUGMENT_PLAQUE_HEIGHT_Y = AUGMENT_PLAQUE_BOTTOM_Y - AUGMENT_PLAQUE_TOP_Y
 
 export function computeAugmentCaptureBand(
   clientWidth: number,
@@ -66,8 +94,8 @@ export function computeAugmentCaptureBand(
 /**
  * Overlay window rect (in DIPs, absolute screen coordinates) for the aligned mode.
  * Horizontally it spans the card band (so per-card `anchorX` fractions map onto the window width);
- * vertically it runs from just above the card top (status crest) down to the card bottom edge, so
- * the plaques hug the inside bottom of the cards.
+ * vertically it runs from just above the card top (status crest) down to the plaque-area bottom
+ * (inside the card, above the cost control), so plaques hug that empty description box.
  */
 export function computeAugmentOverlayBounds(display: {
   x: number
@@ -79,7 +107,7 @@ export function computeAugmentOverlayBounds(display: {
   if (!band) return null
 
   const top = Math.round(display.height * AUGMENT_CARD_TOP_Y) - OVERLAY_STATUS_STRIP_HEIGHT
-  const bottom = Math.round(display.height * AUGMENT_CARD_BOTTOM_Y)
+  const bottom = Math.round(display.height * AUGMENT_PLAQUE_BOTTOM_Y)
   const y = Math.max(0, top)
   return {
     x: display.x + band.x,
@@ -87,4 +115,25 @@ export function computeAugmentOverlayBounds(display: {
     width: band.width,
     height: Math.max(1, bottom - y)
   }
+}
+
+/**
+ * Height in DIPs of the per-card plaque block inside the overlay window, matching the empty
+ * description area. Clamped so short clients still get a usable plaque and tall clients do not grow
+ * past the measured box.
+ */
+export function computeAugmentPlaqueBlockHeight(clientHeight: number): number {
+  const raw = Math.round(clientHeight * AUGMENT_PLAQUE_HEIGHT_Y)
+  return Math.max(96, Math.min(168, raw))
+}
+
+/**
+ * CSS `bottom` inset (DIPs) of the plaque block within the overlay window so its bottom edge lands
+ * on AUGMENT_PLAQUE_BOTTOM_Y. With the window ending at that same Y, the inset is 0; kept as a
+ * helper so a future window that extends to the card frame bottom can still pin the plaque.
+ */
+export function computeAugmentPlaqueBottomInset(clientHeight: number): number {
+  const windowBottom = Math.round(clientHeight * AUGMENT_PLAQUE_BOTTOM_Y)
+  const plaqueBottom = Math.round(clientHeight * AUGMENT_PLAQUE_BOTTOM_Y)
+  return Math.max(0, windowBottom - plaqueBottom)
 }

@@ -6,13 +6,15 @@
     <SetupInAppScope />
 
     <!--
-      Aligned mode: the window covers the card row. The status crest sits at the top (above the cards)
-      and the per-card plaques sit INSIDE the bottom of each card. No horizontal padding, so a card's
-      `left: anchorX%` maps exactly onto the card band.
+      Aligned mode: the window covers card-top→plaque-bottom. Status crest is pinned to the top
+      (above the cards); plaques are pinned to the bottom inside the empty description area.
+      `fixed inset-0` fills the BrowserWindow even when Naive UI providers break the h-full chain
+      (that bug previously left plaques stacked under the crest, covering the icons).
+      No horizontal padding, so a card's `left: anchorX%` maps onto the card band.
     -->
-    <div v-if="result && isAlignedMode" class="flex h-full w-full flex-col justify-between">
+    <div v-if="result && isAlignedMode" class="fixed inset-0">
       <!-- Top centered Hextech status crest -->
-      <div class="flex justify-center">
+      <div class="absolute top-1 right-0 left-0 flex justify-center">
         <div
           class="hex-status-bar inline-flex items-center gap-2.5 px-5 py-1 text-xs text-slate-100"
           :class="statusBarToneClass(result.rerollAdvice)"
@@ -88,12 +90,18 @@
         </div>
       </div>
 
-      <!-- Per-card chamfered Hextech plaques, hugging the inside bottom of each card -->
-      <div class="relative h-34 w-full">
+      <!--
+        Plaque strip: ~23% of the overlay window ≈ the measured empty description box
+        (AUGMENT_PLAQUE_TOP_Y..BOTTOM_Y). Absolute bottom so it cannot float up over the icons.
+      -->
+      <div
+        class="absolute right-0 bottom-0 left-0 overflow-hidden"
+        style="height: 23%; min-height: 96px; max-height: 168px"
+      >
         <div
           v-for="card in result.offers"
           :key="`${card.slotIndex}-${card.augmentId}`"
-          class="absolute bottom-1 -translate-x-1/2"
+          class="absolute bottom-0 -translate-x-1/2"
           :class="[alignedCardWidthClass, cardGlowClass(card)]"
           :style="alignedCardStyle(card)"
         >
@@ -126,8 +134,9 @@
           <div class="hex-frame p-[1.5px]" :class="frameGradientClass(card)">
             <!-- Inner deep Hextech panel -->
             <div
-              class="hex-inner relative flex h-28 flex-col justify-between px-3.5 pt-3 pb-2 text-slate-100"
+              class="hex-inner relative flex max-h-[168px] min-h-0 flex-col justify-between overflow-hidden px-3 pt-2 pb-1.5 text-slate-100"
               :class="innerToneClass(card)"
+              style="height: min(100%, 148px)"
             >
               <!-- Subtle corner tech accents -->
               <span class="hex-corner-tl" :class="cornerAccentClass(card)" />
@@ -618,7 +627,10 @@ const isAlignedMode = computed(() => {
     return false
   }
   const current = result.value
-  if (!current?.captureBand || !current.offers.length) {
+  // Anchors alone are enough: the window rect comes from fixed layout fractions, not captureBand.
+  // (Log offers may publish before OCR attaches a band; requiring captureBand left plaques in the
+  // floating top layout covering the icons.)
+  if (!current?.offers.length) {
     return false
   }
   return current.offers.every((offer) => typeof offer.anchorX === 'number')

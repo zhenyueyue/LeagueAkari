@@ -30,9 +30,9 @@ export type HexdataSessionCookieProvider = () => string | null | undefined
 /**
  * Hexdata client.
  *
- * Public: homepage `hexpage` + `/data/hero-augment-items/{id}.json`, HTML tier lists.
- * Authenticated (optional local session cookie from settings): account API
- * `box.hexdata.com.cn/v1/web/hexdata/standard/...` with `view=full|summary`.
+ * Public / logged-out (全量): homepage `hexpage` + `/data/hero-augment-items/{id}.json`, HTML lists.
+ * Logged-in Cookie (高分段): member API
+ * `box.hexdata.com.cn/v1/member/hexdata/high-tier/...` with `view=full|summary`.
  * Never logs cookie values.
  */
 export class HexdataHttpApiAxiosHelper {
@@ -147,11 +147,19 @@ export class HexdataHttpApiAxiosHelper {
     return response.data
   }
 
+  /**
+   * Logged-in dataset: Hexdata SPA uses `/v1/member/hexdata/high-tier/...` for 高分段.
+   * `/v1/web/hexdata/standard/...` is 全量 and is not used while a Cookie is configured.
+   */
+  private _authenticatedDatasetBase() {
+    return `${ACCOUNT_API_URL}/v1/member/hexdata/high-tier`
+  }
+
   private async _getAccountJson(path: string, view: 'full' | 'summary', options: HexdataRequestOptions) {
     const cookie = this._normalizedSessionCookie()
     if (!cookie) throw new Error('Hexdata session cookie is not configured')
     const response = await this._http.get<unknown>(
-      `${ACCOUNT_API_URL}/v1/web/hexdata/standard/${path}?view=${view}`,
+      `${this._authenticatedDatasetBase()}/${path}?view=${view}`,
       {
         signal: options.signal,
         headers: {
@@ -264,7 +272,7 @@ export class HexdataHttpApiAxiosHelper {
           if (detail) return detail
         } catch (error) {
           if (axios.isCancel(error) || options.signal?.aborted) throw error
-          // Fall through to public HAI / HTML.
+          // High-tier member path failed: fall through to public 全量 HAI / HTML.
         }
       }
 

@@ -6,6 +6,8 @@ import type {
 } from '@shared/types/champion-data/opgg'
 import { toRaw } from 'vue'
 
+import { hasVisiblePickRate } from '@secondary-window/extra-sources/utils/pick-stats'
+
 import type { LoadoutExecutor } from '../loadout-executor'
 import type { OpggApplySelection, OpggRendererContext } from './context'
 
@@ -147,13 +149,28 @@ export class OpggLoadoutExecutor {
     return this._commands.setItemSet({
       uid: `akari1-${query.championId}-${query.mode}-${query.region}-${query.tier}-${query.position}-${version ?? '_'}`,
       title: this._name(snapshot, true),
-      groups: groups.map((group) => ({
-        title: this._t(`champion.${keys[group.kind]}`, {
-          index: group.index,
-          pickRate: group.pickRate == null ? '-' : (group.pickRate * 100).toFixed(2)
-        }),
-        itemIds: group.items
-      }))
+      groups: groups.map((group) => {
+        const keyed = keys[group.kind]
+        const showPick = hasVisiblePickRate(group.pickRate)
+        if (group.kind === 'starter' || group.kind === 'core') {
+          return {
+            title: showPick
+              ? this._t(`champion.${keyed}`, {
+                  index: group.index,
+                  pickRate: (group.pickRate! * 100).toFixed(2)
+                })
+              : this._t(`champion.${keyed}Plain`, { index: group.index }),
+            itemIds: group.items
+          }
+        }
+        return {
+          title: this._t(`champion.${keyed}`, {
+            index: group.index,
+            pickRate: showPick ? (group.pickRate! * 100).toFixed(2) : '-'
+          }),
+          itemIds: group.items
+        }
+      })
     })
   }
 }

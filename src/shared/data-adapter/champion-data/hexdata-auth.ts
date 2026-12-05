@@ -1,8 +1,8 @@
 /**
- * Parsers for Hexdata's authenticated account API envelopes:
- * `https://box.hexdata.com.cn/v1/web/hexdata/standard/...`
- * (`access: full|summary` + `data`). Direct `/data/heroes/*.json` on hexdata.com.cn
- * stays `data_closed` even with a browser session; the SPA uses this box API instead.
+ * Parsers for Hexdata authenticated dumps:
+ * - 全量 / standard (web): `box.hexdata.com.cn/v1/web/hexdata/standard/...` (`access` + `data`)
+ * - 高分段 / high-tier (member): `box.hexdata.com.cn/v1/member/hexdata/high-tier/...` (raw JSON)
+ * Direct `/data/heroes/*.json` on hexdata.com.cn stays `data_closed` even with a browser session.
  */
 
 import type { HaidoubangAugmentPair } from './haidoubang'
@@ -44,6 +44,24 @@ function envelopeData(payload: unknown): Record<string, unknown> | null {
   if (!record) return null
   const data = asRecord(record.data)
   return data
+}
+
+/** Web envelopes (`data`) or raw member/high-tier hero dumps. */
+function unwrapHexdataPayload(payload: unknown): Record<string, unknown> | null {
+  const enveloped = envelopeData(payload)
+  if (enveloped) return enveloped
+  const record = asRecord(payload)
+  if (!record) return null
+  // Raw high-tier hero payloads expose augments/items directly (no access envelope).
+  if (
+    'augments' in record ||
+    'items' in record ||
+    'terminalItemTrios' in record ||
+    'summonerSpellPairs' in record
+  ) {
+    return record
+  }
+  return null
 }
 
 export interface HexdataFormulaBuild {
@@ -124,6 +142,7 @@ function mapAugment(row: Record<string, unknown>): HexdataAugmentRow | null {
   const wins = asNumber(row.wins)
   const winRate =
     asNumber(row.pairWinRate) ??
+    asNumber(row.winRate) ??
     (games !== null && wins !== null && games > 0 ? wins / games : null)
   return {
     augmentId,
@@ -162,9 +181,9 @@ export function hexdataDetailFromAuthenticatedHero(input: {
   formula?: unknown
   summaryHero?: HexdataChampionRow | null
 }): HexdataChampionDetail | null {
-  const fullData = envelopeData(input.full)
+  const fullData = unwrapHexdataPayload(input.full)
   if (!fullData) return null
-  const summaryData = input.summary ? envelopeData(input.summary) : null
+  const summaryData = input.summary ? unwrapHexdataPayload(input.summary) : null
 
   const augmentRows = Array.isArray(fullData.augments) ? fullData.augments : []
   const augments = augmentRows
@@ -389,7 +408,7 @@ export function hexdataMetaFromAccountMeta(
   payload: unknown,
   fallback: HexdataMeta
 ): HexdataMeta {
-  const data = envelopeData(payload)
+  const data = envelopeData(payload) ?? asRecord(payload)
   if (!data) return fallback
   return {
     ...fallback,

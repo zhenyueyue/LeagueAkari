@@ -10,7 +10,7 @@
             size="tiny"
             type="primary"
             secondary
-            @click="writeItemSets(champion, { position, mode, region, tier })"
+            @click="writeItemSets(champion, { position, mode, region, tier, source: effectiveSource })"
             :disabled="!lcs.isConnected"
           >
             {{ t('opgg.champion.apply') }}
@@ -33,7 +33,7 @@ import { computed } from 'vue'
 import { useOpgg } from '../context'
 import { hasItemsSets, useLoadout } from '../utils/loadout'
 
-const { champion, mode, tier, region, position } = useOpgg()
+const { champion, mode, tier, region, position, effectiveSource } = useOpgg()
 const { writeItemSets } = useLoadout()
 const { t } = useTranslation()
 const lcs = useLeagueClientStore()

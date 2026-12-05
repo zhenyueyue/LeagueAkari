@@ -310,4 +310,6 @@ opgg:
     itemsDesc: 装备 (按出场率排序)
     coreItem: '核心装备 #{{index}} | 出场率 {{pickRate}}%'
     starterItem: '初始装备 #{{index}} | 出场率 {{pickRate}}%'
+    coreItemPlain: '核心装备 #{{index}}'
+    starterItemPlain: '初始装备 #{{index}}'
     cancel: 取消

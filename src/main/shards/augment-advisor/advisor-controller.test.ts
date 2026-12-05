@@ -291,6 +291,20 @@ describe('AugmentAdvisorController Tencent log source', () => {
     expect(state.result).toBeNull()
   })
 
+  it('publishes pending log offers after the game becomes foreground mid-round', async () => {
+    const { state, controller, emitOffers } = withLog([{ lines: OFFER_LINES }])
+    state.setGameForeground(false)
+    emitOffers([1007, 3081, 2005])
+    expect(state.result).toBeNull()
+
+    state.setGameForeground(true)
+    ;(controller as any)._onGameBecameForeground()
+    await flush()
+    await flush()
+    expect(state.result?.detectionSource).toBe('log')
+    expect(state.result?.offers.map((o) => o.augmentId)).toEqual([1007, 3081, 2005])
+  })
+
   it('updates immediately on a logged reroll and records the logged pick', async () => {
     const { state, run, emitOffers, emitPick } = withLog([{ lines: OFFER_LINES }])
     emitOffers([1007, 3081, 2005])

@@ -8,6 +8,7 @@ import { OpggChampionBuildResponse } from '@shared/types/opgg-legacy'
 import { useTranslation } from 'i18next-vue'
 import { useMessage } from 'naive-ui'
 
+import { hasUsefulPickStats, hasVisiblePickRate } from './pick-stats'
 import { restoreRecipe } from './recipe-restore'
 
 export function useLoadout() {
@@ -221,6 +222,22 @@ export function useLoadout() {
     return name
   }
 
+  const indexedBlockTitle = (
+    kind: 'starter' | 'core',
+    index: number,
+    pickRate: number | null | undefined
+  ) => {
+    if (hasVisiblePickRate(pickRate)) {
+      return t(kind === 'starter' ? 'opgg.champion.starterItem' : 'opgg.champion.coreItem', {
+        index,
+        pickRate: (pickRate! * 100).toFixed(2)
+      })
+    }
+    return t(kind === 'starter' ? 'opgg.champion.starterItemPlain' : 'opgg.champion.coreItemPlain', {
+      index
+    })
+  }
+
   const writeItemSets = async (
     champion: OpggChampionBuildResponse,
     meta: {
@@ -228,11 +245,13 @@ export function useLoadout() {
       mode: string
       region: string
       tier: string
+      source?: string | null
     }
   ) => {
     try {
       const itemGroups: Array<{ title: string; items: number[] }> = []
       const championId = champion.data.summary.id
+      const isHexdata = meta.source === 'hexdata'
 
       const newUid = toItemSetsUid({
         championId,
@@ -243,55 +262,76 @@ export function useLoadout() {
         version: champion.meta.version
       })
 
-      if (champion.data.starter_items && champion.data.starter_items.length) {
-        champion.data.starter_items.slice(0, 3).forEach((s: any, i: number) => {
+      const starterItems = (champion.data.starter_items ?? []).filter((s: any) =>
+        Array.isArray(s?.ids) && s.ids.length && (isHexdata || hasUsefulPickStats(s))
+      )
+      const coreItems = (champion.data.core_items ?? []).filter((s: any) =>
+        Array.isArray(s?.ids) && s.ids.length && (isHexdata || hasUsefulPickStats(s))
+      )
+      const bootItems = champion.data.boots ?? []
+      // @ts-ignore
+      const prismItems = champion.data?.prism_items ?? []
+      const lastItems = champion.data.last_items ?? []
+
+      if (isHexdata) {
+        // Featured Hexdata path lives in starter_items: one early 精选装备 block, not buried last.
+        if (starterItems.length) {
           itemGroups.push({
-            title: t('opgg.champion.starterItem', {
-              index: i + 1,
-              pickRate: (s.pick_rate * 100).toFixed(2)
-            }),
+            title: t('opgg.champion.starterItemTextHexdata'),
+            items: starterItems.flatMap((s: any) => s.ids)
+          })
+        }
+      } else if (starterItems.length) {
+        starterItems.slice(0, 3).forEach((s: any, i: number) => {
+          itemGroups.push({
+            title: indexedBlockTitle('starter', i + 1, s.pick_rate),
             items: s.ids
           })
         })
       }
 
-      if (champion.data.boots && champion.data.boots.length) {
+      if (bootItems.length) {
         itemGroups.push({
           title: t('opgg.champion.bootsDesc'),
-          items: champion.data.boots.reduce((acc: number[], cur: any) => {
+          items: bootItems.reduce((acc: number[], cur: any) => {
             acc.push(...cur.ids)
             return acc
           }, [])
         })
       }
 
-      // @ts-ignore
-      if (champion.data?.prism_items && champion.data?.prism_items.length) {
+      if (prismItems.length) {
         itemGroups.push({
           title: t('opgg.champion.prismItemsDesc'),
-          items: champion.data?.prism_items.reduce((acc: number[], cur: any) => {
+          items: prismItems.reduce((acc: number[], cur: any) => {
             acc.push(...cur.ids)
             return acc
           }, [])
         })
       }
 
-      if (champion.data.core_items && champion.data.core_items.length) {
-        champion.data.core_items.slice(0, 4).forEach((s: any, i: number) => {
+      if (coreItems.length) {
+        coreItems.slice(0, 4).forEach((s: any, i: number) => {
           itemGroups.push({
-            title: t('opgg.champion.coreItem', {
-              index: i + 1,
-              pickRate: (s.pick_rate * 100).toFixed(2)
-            }),
+            title: isHexdata
+              ? hasVisiblePickRate(s.pick_rate)
+                ? t('opgg.champion.coreItem', {
+                    index: i + 1,
+                    pickRate: (s.pick_rate * 100).toFixed(2)
+                  })
+                : `${t('opgg.champion.coreItemTextHexdata')} #${i + 1}`
+              : indexedBlockTitle('core', i + 1, s.pick_rate),
             items: s.ids
           })
         })
       }
 
-      if (champion.data.last_items && champion.data.last_items.length) {
+      if (!isHexdata && lastItems.length) {
+        const usefulLast = lastItems.filter((s: any) => hasUsefulPickStats(s))
+        const rows = usefulLast.length ? usefulLast : lastItems
         itemGroups.push({
           title: t('opgg.champion.itemsDesc'),
-          items: champion.data.last_items.reduce((acc: number[], cur: any) => {
+          items: rows.reduce((acc: number[], cur: any) => {
             acc.push(...cur.ids)
             return acc
           }, [])

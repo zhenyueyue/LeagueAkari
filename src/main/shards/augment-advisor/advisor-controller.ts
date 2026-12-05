@@ -648,12 +648,44 @@ export class AugmentAdvisorController {
     try {
       const foreground = await this._detectGameForeground()
       if (foreground !== null && foreground !== this._context.state.gameForeground) {
+        const wasInFront = this._context.state.gameForeground === true
         this._context.state.setGameForeground(foreground)
+        // Offers that arrived while the game was in the background never published (overlay must
+        // stay hidden then). When focus returns mid-offer, publish the pending log round / arm OCR
+        // so the overlay can appear without waiting for a new rising edge from the log.
+        if (foreground && !wasInFront) {
+          this._onGameBecameForeground()
+        }
       }
     } catch (error) {
       this._context.logger.warn(`Failed to check game foreground: ${formatError(error)}`)
     } finally {
       this._checkingForeground = false
+    }
+  }
+
+  /** League game window just came to the front: surface any offers already known for this round. */
+  private _onGameBecameForeground() {
+    if (this._context.state.previewActive) return
+    const mode = this._context.state.activeMode
+    if (!mode) return
+
+    const logOffers = this._freshLogOffers()
+    if (logOffers) {
+      void this._publishLogOffers(logOffers, mode, this._context.state.championId, [], [], null).catch(
+        (error) => this._context.state.setLastError(formatError(error))
+      )
+    }
+
+    const ocrUsable =
+      this._context.settings.autoOcrEnabled &&
+      this._context.state.ocrAvailable &&
+      this._ocrExecutor.isSupported()
+    if (ocrUsable) {
+      this._ocrRetriesLeft = Math.max(this._ocrRetriesLeft, 2)
+      void this._runOcrScan(mode, this._context.state.championId, false).catch((error) =>
+        this._context.state.setLastError(formatError(error))
+      )
     }
   }
 

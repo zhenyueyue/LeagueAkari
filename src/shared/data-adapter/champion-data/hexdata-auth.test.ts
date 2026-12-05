@@ -68,6 +68,40 @@ describe('hexdata authenticated account API parsers', () => {
     expect(pairs.every((pair) => pair.augmentA === 1058 || pair.augmentB === 1058)).toBe(true)
   })
 
+
+  it('accepts raw high-tier member payloads without an access envelope', () => {
+    const full = {
+      augments: [
+        {
+          augmentId: '1058',
+          hexScore: 91,
+          pickRate: 0.02,
+          pairWinRate: 0.55,
+          games: 1000,
+          wins: 550,
+          winRate: 0.55
+        }
+      ],
+      items: [
+        {
+          itemId: '3031',
+          itemName: '无尽之刃',
+          pickRate: 0.4,
+          games: 800,
+          wins: 440,
+          winRate: 0.55,
+          hexScore: 88
+        }
+      ],
+      terminalItemTrios: [],
+      summonerSpellPairs: []
+    }
+    const detail = hexdataDetailFromAuthenticatedHero({ championId: 157, full })
+    expect(detail).not.toBeNull()
+    expect(detail!.augments[0].hexScore).toBe(91)
+    expect(detail!.items[0].pickRate).toBe(0.4)
+  })
+
   it('returns null when the authenticated envelope is missing', () => {
     expect(
       hexdataDetailFromAuthenticatedHero({ championId: 157, full: { access: 'denied' } })

@@ -47,14 +47,7 @@ export const CHAMPION_DATA_CAPABILITIES: Readonly<
     {
       mode: 'aram_mayhem',
       filters: [],
-      features: [
-        'champion-overview',
-        'champion-summary',
-        'champion-augments',
-        'summoner-spells',
-        'ability-builds',
-        'item-builds'
-      ]
+      features: ['champion-overview', 'champion-summary', 'champion-augments']
     },
     {
       mode: 'arena',
@@ -131,7 +124,6 @@ export const CHAMPION_DATA_CAPABILITIES: Readonly<
         'augment-overview',
         'item-builds',
         'summoner-spells',
-        'ability-builds',
         'synergies'
       ]
     }
@@ -146,8 +138,7 @@ export const CHAMPION_DATA_CAPABILITIES: Readonly<
         'champion-augments',
         'augment-overview',
         'item-builds',
-        'summoner-spells',
-        'ability-builds'
+        'summoner-spells'
       ]
     }
   ],
@@ -160,9 +151,7 @@ export const CHAMPION_DATA_CAPABILITIES: Readonly<
         'champion-summary',
         'champion-augments',
         'augment-overview',
-        'item-builds',
-        'summoner-spells',
-        'ability-builds'
+        'item-builds'
       ]
     }
   ]

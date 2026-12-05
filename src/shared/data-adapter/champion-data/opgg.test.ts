@@ -142,7 +142,7 @@ describe('OP.GG champion data adapter', () => {
     expect(JSON.stringify(result)).not.toContain('name')
   })
 
-  it('keeps Mayhem build sections that OP.GG ARAM Emerald+ fallback can fill, but omits runes', () => {
+  it('omits ordinary build sections when adapting a Mayhem response', () => {
     const response = {
       data: {
         summary: {
@@ -171,9 +171,7 @@ describe('OP.GG champion data adapter', () => {
     } as OpggChampionBuildResponse
 
     const result = adaptOpggChampionDetails(response, { mode: 'aram_mayhem' })
-    expect(result.sections.itemBuilds?.find((slot) => slot.slot === 'core')?.options[0].itemIds).toEqual([
-      6655
-    ])
+    expect(result.sections.itemBuilds).toBeUndefined()
     expect(result.sections.runePages).toBeUndefined()
     expect(result.sections.augments).toEqual([])
   })

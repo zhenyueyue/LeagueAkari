@@ -178,6 +178,21 @@ function computeMayhemBaseScore(
     lowSample
   })
 
+  // Prefer site HexScore / performanceScore when a source publishes one (Hexdata). Do not invent
+  // a score when the source has no row — callers only pass augments that matched an offer id.
+  if (
+    augment.performanceScore !== null &&
+    Number.isFinite(augment.performanceScore) &&
+    augment.performanceScore > 0
+  ) {
+    return {
+      score: clamp(augment.performanceScore, 5, 100),
+      winRateDelta,
+      trap,
+      lowSample
+    }
+  }
+
   if (winRate !== null) {
     const effectiveGames = games ?? PRIOR_WEIGHT
     const smoothedWinRate =

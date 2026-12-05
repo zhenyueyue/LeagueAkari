@@ -1,5 +1,5 @@
 <template>
-  <SettingsSection v-if="champion && champion.data.boots.length" section-id="boots" :title="t('opgg.champion.boots')">
+  <SettingsSection v-if="champion && champion.data.boots.length" section-id="boots" :title="sectionTitle">
     <template v-if="champion.data.boots.length > 4" #headerSuffix>
       <ExpandButton v-model:expanded="isBootsExpanded" />
     </template>
@@ -59,11 +59,18 @@ import ItemDisplay from '@renderer-shared/components/widgets/ItemDisplay.vue'
 import { ArrowForwardIosOutlined as ArrowForwardIosOutlinedIcon } from '@vicons/material'
 import { useTranslation } from 'i18next-vue'
 import { NIcon } from 'naive-ui'
-import { ref, watchEffect } from 'vue'
+import { computed, ref, watchEffect } from 'vue'
 
 import { useOpgg } from '../context'
 
-const { champion } = useOpgg()
+const { champion, effectiveSource } = useOpgg()
+
+const sectionTitle = computed(() =>
+  effectiveSource.value === 'hexdata'
+    ? t('opgg.champion.bootsHexdata')
+    : t('opgg.champion.boots')
+)
+
 const { t } = useTranslation()
 
 const isBootsExpanded = ref(false)

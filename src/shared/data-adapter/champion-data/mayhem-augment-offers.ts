@@ -9,11 +9,11 @@ export const MAYHEM_TRAP_MIN_GAMES = 200
  */
 export const MAYHEM_TRAP_WIN_RATE_GAP = 0.03
 
-const WIN_RATE_SOURCES = ['arammeta', 'haidoubang', 'aramkit', 'qq101'] as const
+const WIN_RATE_SOURCES = ['hexdata', 'arammeta', 'haidoubang', 'aramkit', 'qq101'] as const
 
 export type MayhemAugmentWinRateSource = (typeof WIN_RATE_SOURCES)[number]
 
-const HINT_SOURCES = ['arammeta', 'qq101', 'haidoubang', 'aramkit', 'opgg'] as const
+const HINT_SOURCES = ['hexdata', 'arammeta', 'qq101', 'haidoubang', 'aramkit', 'opgg'] as const
 
 export type MayhemAugmentHintSource = (typeof HINT_SOURCES)[number]
 

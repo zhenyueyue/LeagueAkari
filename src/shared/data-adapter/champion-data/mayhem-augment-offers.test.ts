@@ -98,11 +98,12 @@ describe('Mayhem augment offer parsing', () => {
   it('prefers the selected win-rate source and skips sources that do not publish one', () => {
     expect(mayhemAugmentWinRateSourceOrder('qq101')).toEqual([
       'qq101',
+      'hexdata',
       'arammeta',
       'haidoubang',
       'aramkit'
     ])
-    expect(mayhemAugmentWinRateSourceOrder('opgg')[0]).toBe('arammeta')
+    expect(mayhemAugmentWinRateSourceOrder('opgg')[0]).toBe('hexdata')
   })
 
   it('reads offered card names without treating item lists as offers', () => {

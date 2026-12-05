@@ -395,7 +395,19 @@ describe('champion data legacy view model', () => {
     }
 
     expect(toOpggMayhemAugmentsViewModel(details, 'aram_mayhem')).toEqual({
-      data: [{ id: 9001, tier: 2, performance: 88, popular: 72 }]
+      data: [
+        {
+          id: 9001,
+          tier: 2,
+          performance: 88,
+          popular: 72,
+          hexScore: 88,
+          winRate: 0.6,
+          deltaWinRate: 0.05,
+          rank: 3,
+          recommendationLabel: '可选'
+        }
+      ]
     })
     expect(toOpggChampionDetailsViewModel(details).data.core_items).toEqual([])
   })

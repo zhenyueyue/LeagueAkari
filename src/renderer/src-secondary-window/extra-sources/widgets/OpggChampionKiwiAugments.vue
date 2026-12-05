@@ -65,12 +65,39 @@
           </div>
 
           <template v-if="showAdvancedStats" #metrics>
-            <div class="flex items-center gap-1">
+            <div class="flex flex-wrap items-center gap-1">
               <div
+                v-if="a.recommendationLabel"
                 class="flex h-4 shrink-0 items-center justify-center rounded bg-black/10 px-1 text-[11px] text-black dark:bg-white/10 dark:text-white"
               >
-                {{ t('opgg.champion.augmentPerformance') }}
-                <span class="ml-1 font-bold">{{ a.performance }}</span>
+                {{ a.recommendationLabel }}
+              </div>
+              <div
+                v-if="a.rank"
+                class="flex h-4 shrink-0 items-center justify-center rounded bg-black/10 px-1 text-[11px] text-black dark:bg-white/10 dark:text-white"
+              >
+                {{ t('opgg.champion.augmentRank', { rank: a.rank }) }}
+              </div>
+              <div
+                v-if="a.hexScore != null"
+                class="flex h-4 shrink-0 items-center justify-center rounded bg-black/10 px-1 text-[11px] text-black dark:bg-white/10 dark:text-white"
+              >
+                {{ t('opgg.champion.augmentHexScore') }}
+                <span class="ml-1 font-bold">{{ formatScore(a.hexScore) }}</span>
+              </div>
+              <div
+                v-if="a.winRate != null"
+                class="flex h-4 shrink-0 items-center justify-center rounded bg-black/10 px-1 text-[11px] text-black dark:bg-white/10 dark:text-white"
+              >
+                {{ t('opgg.champion.augmentWinRate') }}
+                <span class="ml-1 font-bold">{{ formatPercent(a.winRate) }}</span>
+              </div>
+              <div
+                v-if="a.deltaWinRate != null"
+                class="flex h-4 shrink-0 items-center justify-center rounded bg-black/10 px-1 text-[11px] text-black dark:bg-white/10 dark:text-white"
+              >
+                {{ t('opgg.champion.augmentDelta') }}
+                <span class="ml-1 font-bold">{{ formatDelta(a.deltaWinRate) }}</span>
               </div>
               <div
                 class="flex h-4 shrink-0 items-center justify-center rounded bg-black/10 px-1 text-[11px] text-black dark:bg-white/10 dark:text-white"
@@ -270,4 +297,17 @@ watchEffect(() => {
     isAugmentsExpanded.value = false
   }
 })
+
+function formatScore(value: number) {
+  return Number.isFinite(value) ? (Math.round(value * 10) / 10).toString() : '-'
+}
+function formatPercent(value: number) {
+  return `${(value * 100).toFixed(1)}%`
+}
+function formatDelta(value: number) {
+  const pct = value * 100
+  const sign = pct > 0 ? '+' : ''
+  return `${sign}${pct.toFixed(1)}%`
+}
+
 </script>

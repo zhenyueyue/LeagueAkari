@@ -1,5 +1,5 @@
 <template>
-  <SettingsSection v-if="champion && champion.data.core_items && champion.data.core_items.length" section-id="core" :title="t('opgg.champion.coreItemText')">
+  <SettingsSection v-if="champion && champion.data.core_items && champion.data.core_items.length" section-id="core" :title="sectionTitle">
     <template v-if="champion.data.core_items.length > 4" #headerSuffix>
       <ExpandButton v-model:expanded="isCoreItemsExpanded" />
     </template>
@@ -58,11 +58,18 @@ import ItemDisplay from '@renderer-shared/components/widgets/ItemDisplay.vue'
 import { ArrowForwardIosOutlined as ArrowForwardIosOutlinedIcon } from '@vicons/material'
 import { useTranslation } from 'i18next-vue'
 import { NIcon } from 'naive-ui'
-import { ref, watchEffect } from 'vue'
+import { computed, ref, watchEffect } from 'vue'
 
 import { useOpgg } from '../context'
 
-const { champion } = useOpgg()
+const { champion, effectiveSource } = useOpgg()
+
+const sectionTitle = computed(() =>
+  effectiveSource.value === 'hexdata'
+    ? t('opgg.champion.coreItemTextHexdata')
+    : t('opgg.champion.coreItemText')
+)
+
 const { t } = useTranslation()
 
 const isCoreItemsExpanded = ref(false)

@@ -266,6 +266,9 @@ opgg:
     starterItemText: 初始装备
     prismItemText: 棱彩阶装备
     coreItemText: 核心装备
+    starterItemTextHexdata: 精选装备
+    coreItemTextHexdata: 三件套组合
+    bootsHexdata: 鞋子胜率
     itemText: 装备
     augments: 强化符文
     augmentAll: 全部
@@ -274,6 +277,10 @@ opgg:
     augmentPrism: 棱彩阶
     augmentPerformance: 强度
     augmentPopular: 欢迎度
+    augmentHexScore: HexScore
+    augmentWinRate: 胜率
+    augmentDelta: 海克斯收益
+    augmentRank: 第{{rank}}位
     augmentSort:
       default: 默认
       performance: 强度

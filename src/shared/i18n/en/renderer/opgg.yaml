@@ -266,6 +266,9 @@ opgg:
     starterItemText: Starting Items
     prismItemText: Prism Tier Items
     coreItemText: Core Items
+    starterItemTextHexdata: Featured items
+    coreItemTextHexdata: Item trisets
+    bootsHexdata: Boots win rate
     itemText: Items
     augments: Augments
     augmentAll: All
@@ -274,6 +277,10 @@ opgg:
     augmentPrism: Prism
     augmentPerformance: Perf.
     augmentPopular: Popular
+    augmentHexScore: HexScore
+    augmentWinRate: WR
+    augmentDelta: Hex gain
+    augmentRank: #{{rank}}
     augmentSort:
       default: Default
       performance: Performance

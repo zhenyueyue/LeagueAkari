@@ -357,17 +357,39 @@ export function toOpggMayhemAugmentsViewModel(
   mode: ChampionDataMode
 ): OpggAramMayhemChampionAugmentsResponse | null {
   if (mode !== 'aram_mayhem' || !details.sections.augments) return null
+  const baseline = details.summary.performance.winRate
   return {
-    data: details.sections.augments.map((item) => ({
-      id: item.augmentId,
-      tier: item.tier,
-      performance:
-        item.performanceScore ??
-        (item.performance.winRate === null ? 0 : item.performance.winRate * 100),
-      popular:
-        details.metadata.source === 'opgg'
-          ? (item.popularity ?? item.performance.pickRate ?? 0)
-          : (item.popularity ?? item.performance.pickRate ?? 0) * 100
-    }))
+    data: details.sections.augments.map((item) => {
+      const winRate = item.performance.winRate
+      const deltaWinRate =
+        winRate !== null && baseline !== null ? Number((winRate - baseline).toFixed(4)) : null
+      return {
+        id: item.augmentId,
+        tier: item.tier,
+        performance:
+          item.performanceScore ??
+          (winRate === null ? 0 : winRate * 100),
+        popular:
+          details.metadata.source === 'opgg'
+            ? (item.popularity ?? item.performance.pickRate ?? 0)
+            : (item.popularity ?? item.performance.pickRate ?? 0) * 100,
+        winRate,
+        deltaWinRate,
+        hexScore: item.performanceScore,
+        rank: item.rank ?? item.performance.rank,
+        recommendationLabel:
+          item.tier === 1
+            ? '强推'
+            : item.tier === 2
+              ? '可选'
+              : item.tier === 3
+                ? '观察'
+                : item.tier === 4
+                  ? '谨慎'
+                  : item.tier === 5
+                    ? '避坑'
+                    : null
+      }
+    })
   }
 }

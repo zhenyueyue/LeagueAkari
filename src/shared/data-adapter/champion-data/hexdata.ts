@@ -4,8 +4,13 @@ import type {
   ChampionDataMetadata,
   ChampionDataOverview,
   ChampionItemBuildSlot,
-  ChampionOverviewItem
+  ChampionOverviewItem,
+  ChampionSummonerSpellRecommendation
 } from './types'
+import {
+  type HexdataDerivedAugment,
+  parseHexdataHeroAugmentItems
+} from './hexdata-hero-items'
 
 export interface HexdataMeta {
   patch: string
@@ -33,6 +38,7 @@ export interface HexdataAugmentRow {
   games: number | null
   pickRate: number | null
   hexScore: number | null
+  rank?: number | null
 }
 
 export interface HexdataItemRow {
@@ -49,6 +55,15 @@ export interface HexdataChampionDetail {
   summary: HexdataChampionRow
   augments: HexdataAugmentRow[]
   items: HexdataItemRow[]
+  /** Win-rate delta vs the champion baseline, when known (hero-augment-items). */
+  augmentDeltas?: Record<number, number>
+  /** 优先拿 / 谨慎拿 style labels keyed by augment id. */
+  augmentLabels?: Record<number, string>
+  featuredItemIds?: number[]
+  terminalItemTrios?: Array<{ itemIds: number[]; games: number; wins: number; winRate: number }>
+  bootItems?: HexdataItemRow[]
+  /** Present only when `/data/heroes/{id}.json` is reachable (usually login-walled). */
+  summonerSpells?: ChampionSummonerSpellRecommendation[]
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -323,6 +338,23 @@ export function adaptHexdataOverview(input: {
   }
 }
 
+function labelToTier(label: string | undefined): number | null {
+  switch (label) {
+    case '强推':
+      return 1
+    case '可选':
+      return 2
+    case '观察':
+      return 3
+    case '谨慎':
+      return 4
+    case '避坑':
+      return 5
+    default:
+      return null
+  }
+}
+
 export function adaptHexdataDetails(
   detail: HexdataChampionDetail,
   meta: HexdataMeta
@@ -332,17 +364,53 @@ export function adaptHexdataDetails(
     champions: [detail.summary],
     augments: []
   })
-  const itemBuilds: ChampionItemBuildSlot[] = detail.items.length
-    ? [
-        {
-          slot: 'core',
-          options: detail.items.map((item) => ({
-            itemIds: [item.itemId],
-            performance: recommendation(item)
-          }))
-        }
-      ]
-    : []
+
+  const itemBuilds: ChampionItemBuildSlot[] = []
+  const featured = detail.featuredItemIds ?? []
+  const trios = detail.terminalItemTrios ?? []
+
+  if (featured.length) {
+    itemBuilds.push({
+      slot: 'starting',
+      options: featured.map((itemId) => ({
+        itemIds: [itemId],
+        performance: recommendation({ games: null, winRate: null })
+      }))
+    })
+  }
+
+  if (detail.bootItems?.length) {
+    itemBuilds.push({
+      slot: 'boots',
+      options: detail.bootItems.slice(0, 6).map((item) => ({
+        itemIds: [item.itemId],
+        performance: recommendation(item)
+      }))
+    })
+  }
+
+  if (trios.length) {
+    itemBuilds.push({
+      slot: 'core',
+      options: trios.slice(0, 8).map((trio) => ({
+        itemIds: trio.itemIds,
+        performance: recommendation({
+          games: trio.games,
+          winRate: trio.winRate,
+          pickRate: null
+        })
+      }))
+    })
+  } else if (detail.items.length) {
+    itemBuilds.push({
+      slot: 'core',
+      options: detail.items.map((item) => ({
+        itemIds: [item.itemId],
+        performance: recommendation(item)
+      }))
+    })
+  }
+
   const augments = [...detail.augments].sort(
     (left, right) => (right.hexScore ?? right.winRate ?? -1) - (left.hexScore ?? left.winRate ?? -1)
   )
@@ -356,17 +424,82 @@ export function adaptHexdataDetails(
         ? {
             augments: augments.map((augment, index) => ({
               augmentId: augment.augmentId,
-              tier: null,
-              rank: index + 1,
+              tier: labelToTier(detail.augmentLabels?.[augment.augmentId]),
+              rank: augment.rank ?? index + 1,
               rankChange: null,
               performanceScore: augment.hexScore,
-              performance: recommendation(augment),
+              performance: {
+                ...recommendation(augment),
+                rank: augment.rank ?? index + 1
+              },
               popularity: augment.pickRate,
               bestChampionIds: []
             }))
           }
         : {}),
-      ...(itemBuilds.length ? { itemBuilds } : {})
+      ...(itemBuilds.length ? { itemBuilds } : {}),
+      ...(detail.summonerSpells?.length ? { summonerSpells: detail.summonerSpells } : {})
     }
+  }
+}
+
+export function hexdataDetailFromHeroAugmentItems(
+  payload: unknown,
+  summary?: HexdataChampionRow | null
+): HexdataChampionDetail | null {
+  const parsed = parseHexdataHeroAugmentItems(payload)
+  if (!parsed) return null
+
+  const augments: HexdataAugmentRow[] = parsed.augments.map((row: HexdataDerivedAugment) => ({
+    augmentId: row.augmentId,
+    path: `/augment/${row.augmentId}`,
+    name: null,
+    winRate: row.winRate,
+    games: row.games,
+    pickRate: row.pickRate,
+    hexScore: row.hexScore,
+    rank: row.rank
+  }))
+
+  const items: HexdataItemRow[] = parsed.overallItems.slice(0, 20).map((item) => ({
+    itemId: item.itemId,
+    path: `/item/${item.itemId}`,
+    name: null,
+    winRate: item.winRate,
+    games: item.games || null,
+    hexScore: null
+  }))
+
+  const bootItems: HexdataItemRow[] = parsed.bootItems.map((item) => ({
+    itemId: item.itemId,
+    path: `/item/${item.itemId}`,
+    name: null,
+    winRate: item.winRate,
+    games: item.games,
+    hexScore: null
+  }))
+
+  return {
+    championId: parsed.championId,
+    summary: summary ?? {
+      championId: parsed.championId,
+      path: `/hero/${parsed.championId}`,
+      name: null,
+      winRate: parsed.baselineWinRate,
+      games: parsed.heroGames,
+      pickRate: null,
+      strengthTier: null
+    },
+    augments,
+    items,
+    augmentDeltas: Object.fromEntries(
+      parsed.augments.map((row) => [row.augmentId, row.deltaWinRate])
+    ),
+    augmentLabels: Object.fromEntries(
+      parsed.augments.map((row) => [row.augmentId, row.recommendationLabel])
+    ),
+    featuredItemIds: parsed.featuredItemIds,
+    terminalItemTrios: parsed.terminalItemTrios,
+    bootItems
   }
 }

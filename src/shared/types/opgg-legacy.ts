@@ -332,6 +332,16 @@ export interface OpggAramMayhemChampionAugmentItem {
   tier: number | null
   performance: number
   popular: number
+  /** Official HexScore when the source published one; omit or null otherwise. */
+  hexScore?: number | null
+  /** Absolute win rate 0–1 when the source publishes one (e.g. Hexdata). */
+  winRate?: number | null
+  /** Win-rate delta vs champion baseline (海克斯收益). */
+  deltaWinRate?: number | null
+  /** 1-based HexScore / performance rank on that champion. */
+  rank?: number | null
+  /** Hexdata-style label such as 强推 / 避坑. */
+  recommendationLabel?: string | null
 }
 
 export interface OpggTiersResponse {

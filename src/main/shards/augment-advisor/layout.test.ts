@@ -22,8 +22,8 @@ const CALIBRATION = {
   // Card chrome from the CN Mayhem shot; plaque band extended for larger type.
   cardTopY: 205,
   cardBottomY: 748,
-  plaqueBoxTopY: 562, // ≈0.488 * 1152
-  plaqueBoxBottomY: 740,
+  plaqueBoxTopY: 567, // ≈0.492 * 1152
+  plaqueBoxBottomY: 747, // ≈0.648 * 1152
   descriptionTextBottomY: 552
 }
 
@@ -50,7 +50,7 @@ describe('augment overlay layout (recalibrated from CN Mayhem screenshot)', () =
     expect(bounds.y + bounds.height).toBe(Math.round(1080 * AUGMENT_OVERLAY_BOTTOM_Y))
     // Crest strip is below C keys (0.725) and above teal reroll (~0.783).
     expect(AUGMENT_OVERLAY_BOTTOM_Y).toBeGreaterThan(0.725)
-    expect(AUGMENT_OVERLAY_BOTTOM_Y).toBeLessThan(0.78)
+    expect(AUGMENT_OVERLAY_BOTTOM_Y).toBeLessThan(0.76)
   })
 
   it('places the plaque block inside the empty description area, below the OCR title band', () => {
@@ -117,8 +117,8 @@ describe('augment card slot centers (3-card and 4-card)', () => {
       expect(slots[index]).toBeCloseTo(expected, 2)
     })
     expect(AUGMENT_CARD_TOP_Y).toBeCloseTo(0.178, 3)
-    expect(AUGMENT_PLAQUE_TOP_Y).toBeCloseTo(0.488, 3)
-    expect(AUGMENT_PLAQUE_BOTTOM_Y).toBeCloseTo(0.642, 3)
+    expect(AUGMENT_PLAQUE_TOP_Y).toBeCloseTo(0.492, 3)
+    expect(AUGMENT_PLAQUE_BOTTOM_Y).toBeCloseTo(0.648, 3)
     expect(AUGMENT_CARD_BOTTOM_Y).toBeCloseTo(0.65, 3)
   })
 

@@ -51,16 +51,16 @@ export const AUGMENT_CARD_BOTTOM_Y = 0.65
 
 /**
  * Top of the plaque area inside the card (below the body text "获得…").
- * Raised slightly for larger type at 1440p (t286u): ≈ 0.488.
+ * Top of the fig3 red box (below body text): ≈ 0.492.
  * Still below the description text bottom (~0.479) so name/body stay readable.
  */
-export const AUGMENT_PLAQUE_TOP_Y = 0.488
+export const AUGMENT_PLAQUE_TOP_Y = 0.492
 
 /**
  * Bottom of the plaque area, hugging the card frame above the C / cost control.
- * Recalibrated ≈ 0.642 (was 0.635); card bottom remains 0.650.
+ * Flush with the inner gold bevel above the C key (t290u fig3 red box): ≈ 0.648.
  */
-export const AUGMENT_PLAQUE_BOTTOM_Y = 0.642
+export const AUGMENT_PLAQUE_BOTTOM_Y = 0.648
 
 /**
  * Bottom of the per-card C / cost keycap row (fraction of client height).
@@ -70,10 +70,9 @@ export const AUGMENT_C_KEY_BOTTOM_Y = 0.725
 
 /**
  * Bottom of the overlay window / status crest strip (fraction of client height).
- * Crest sits *below* the C keycaps and *above* the teal reroll button
- * (teal top ≈ 1127/1440 ≈ 0.783 on t286u).
+ * Crest sits *below* the C keycaps and *above* the teal reroll (nudged up vs 0.762, t290u).
  */
-export const AUGMENT_OVERLAY_BOTTOM_Y = 0.762
+export const AUGMENT_OVERLAY_BOTTOM_Y = 0.748
 
 /**
  * Status crest strip height in DIPs (mode / HEXDATA / pool / 建议刷新).

@@ -186,9 +186,12 @@ export class AkariAugmentOverlayWindow extends BaseAkariWindow<
         return false
       }
 
-      // Only decide to pop up while the game window itself is in front. Switching to the desktop
-      // or a browser hides the overlay; it comes back when the game is focused again.
+      // Only while the League game is in front AND the Hextech card selection UI is up.
+      // A leftover result after the picker closes must not float over combat (t290u fig2).
       if (!this._context.augmentAdvisor.state.gameForeground) {
+        return false
+      }
+      if (!this._context.augmentAdvisor.state.selectionUiVisible) {
         return false
       }
 
@@ -210,9 +213,13 @@ export class AkariAugmentOverlayWindow extends BaseAkariWindow<
             this._logger.info(
               'Augment overlay shouldAutoShow=false (gameForeground=false; offers present)'
             )
+          } else if (advisor.result?.offers.length && !advisor.selectionUiVisible) {
+            this._logger.info(
+              'Augment overlay shouldAutoShow=false (selectionUiVisible=false; offers present)'
+            )
           } else if (advisor.result?.offers.length) {
             this._logger.info(
-              `Augment overlay shouldAutoShow=false (fg=${advisor.gameForeground}; offers=${advisor.result.offers.length}; ready=${this.state.ready})`
+              `Augment overlay shouldAutoShow=false (fg=${advisor.gameForeground}; ui=${advisor.selectionUiVisible}; offers=${advisor.result.offers.length}; ready=${this.state.ready})`
             )
           }
           this.hide()

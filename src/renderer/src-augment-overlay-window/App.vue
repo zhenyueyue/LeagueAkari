@@ -12,14 +12,14 @@
       No horizontal padding, so a card's `left: anchorX%` maps onto the card band.
     -->
     <div v-if="result && isAlignedMode" class="fixed inset-0">
-      <!-- Status crest below C keycaps, above teal reroll (window bottom ≈0.762) -->
-      <div class="absolute right-0 bottom-0 left-0 z-20 flex justify-center pb-0.5">
+      <!-- Status crest below C keys (nudged up); no data-source label -->
+      <div class="absolute right-0 bottom-0 left-0 z-20 flex justify-center pb-1">
         <div
-          class="hex-status-bar inline-flex items-center gap-2.5 px-5 py-1 text-xs text-slate-100"
+          class="hex-status-bar inline-flex items-center gap-3 px-5 py-1.5 text-sm text-slate-100"
           :class="statusBarToneClass(result.rerollAdvice)"
         >
           <span class="hex-diamond bg-amber-300/90" />
-          <span class="font-bold tracking-widest text-amber-200 uppercase">
+          <span class="text-[13px] font-bold tracking-wider text-amber-200">
             {{
               result.mode === 'arena'
                 ? t('augmentAdvisor.mode.arena')
@@ -27,18 +27,11 @@
             }}
           </span>
 
-          <span
-            v-if="result.source"
-            class="border-l border-white/15 pl-2 font-mono text-[11px] font-semibold tracking-wider text-cyan-200/80"
-          >
-            {{ result.source.toUpperCase() }}
-          </span>
-
           <div
             v-if="result.poolStats"
-            class="flex items-center gap-1.5 border-l border-white/15 pl-2 font-mono text-[11px] [font-variant-numeric:tabular-nums]"
+            class="flex items-center gap-2 border-l border-white/15 pl-3 font-mono text-[13px] [font-variant-numeric:tabular-nums]"
           >
-            <span class="text-slate-300">
+            <span class="font-semibold text-slate-100">
               {{
                 t('augmentAdvisor.pool.remaining', {
                   remaining: result.poolStats.remainingCount,
@@ -47,7 +40,7 @@
               }}
             </span>
             <span
-              class="rounded px-1.5 py-0.5 font-bold"
+              class="rounded px-2 py-0.5 text-[12px] font-bold"
               :class="poolChanceBadgeClass(result.poolStats.goodRollChance)"
             >
               {{
@@ -63,13 +56,13 @@
 
           <span
             v-if="result.rerollAdvice === 'recommended'"
-            class="hex-chip-danger px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide text-white"
+            class="hex-chip-danger px-2.5 py-0.5 text-xs font-extrabold tracking-wide text-white"
           >
             ↻ {{ t('augmentAdvisor.reroll.recommended') }}
           </span>
           <span
             v-else-if="result.rerollAdvice === 'consider'"
-            class="hex-chip-warn px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide text-slate-950"
+            class="hex-chip-warn px-2.5 py-0.5 text-xs font-extrabold tracking-wide text-slate-950"
           >
             ↻ {{ t('augmentAdvisor.reroll.consider') }}
           </span>
@@ -82,7 +75,7 @@
               v-for="id in advisorStore.selectedAugmentIds"
               :key="id"
               :augment-id="id"
-              :size="16"
+              :size="18"
             />
           </div>
           <span class="hex-diamond bg-amber-300/90" />
@@ -90,7 +83,7 @@
       </div>
 
       <!--
-        Plaque strip fills the lower card body (AUGMENT_PLAQUE_TOP_Y..BOTTOM_Y ≈ 0.488..0.642).
+        Plaque strip fills the lower card body (AUGMENT_PLAQUE_TOP_Y..BOTTOM_Y ≈ 0.492..0.648).
         Bottom inset (~20.5% of window) clears C keys; crest sits under C, above teal reroll.
       -->
       <div
@@ -203,12 +196,23 @@
                       </div>
                     </template>
 
-                    <span
-                      v-if="card.score !== null"
-                      class="shrink-0 font-mono text-sm font-bold text-amber-200/90"
+                    <div
+                      v-if="card.score !== null || card.sourceRank != null"
+                      class="flex shrink-0 flex-col items-end gap-0.5"
                     >
-                      {{ t('augmentAdvisor.card.score', { score: Math.round(card.score) }) }}
-                    </span>
+                      <span
+                        v-if="card.score !== null"
+                        class="font-mono text-sm font-bold text-amber-200/90"
+                      >
+                        {{ t('augmentAdvisor.card.score', { score: Math.round(card.score) }) }}
+                      </span>
+                      <span
+                        v-if="card.sourceRank != null"
+                        class="font-mono text-[11px] font-semibold text-slate-400"
+                      >
+                        {{ t('augmentAdvisor.card.rank', { rank: card.sourceRank }) }}
+                      </span>
+                    </div>
                   </div>
 
                   <!-- Name + games -->
@@ -270,17 +274,12 @@
                     </span>
                   </div>
 
-                  <!-- Extra stats: pick / rank when available -->
+                  <!-- 欢迎度 alone; HexScore/source rank sits with 评分 (not next to popularity). -->
                   <div
-                    v-if="card.pickRate != null || card.sourceRank != null"
-                    class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-slate-300/90 [font-variant-numeric:tabular-nums]"
+                    v-if="card.pickRate != null && card.pickRate > 0"
+                    class="mt-1.5 text-[12px] text-slate-300/90 [font-variant-numeric:tabular-nums]"
                   >
-                    <span v-if="card.pickRate != null && card.pickRate > 0">
-                      {{ t('augmentAdvisor.card.pickRate', { rate: formatPercent(card.pickRate) }) }}
-                    </span>
-                    <span v-if="card.sourceRank != null">
-                      {{ t('augmentAdvisor.card.rank', { rank: card.sourceRank }) }}
-                    </span>
+                    {{ t('augmentAdvisor.card.pickRate', { rate: formatPercent(card.pickRate) }) }}
                   </div>
                 </div>
               </div>
@@ -343,9 +342,7 @@
             ↻ {{ t('augmentAdvisor.reroll.consider') }}
           </span>
 
-          <span v-if="result.source" class="truncate font-mono text-xs text-cyan-200/75">
-            {{ result.source.toUpperCase() }}
-          </span>
+          <!-- data source intentionally hidden on crest / dock -->
 
           <div
             v-if="result.poolStats"
@@ -660,17 +657,17 @@ const alignedCardWidthClass = computed(() => {
   const count = result.value?.offers.length ?? 3
   // Flush with the card interior gold frame (2560×1440: inner ≈17.5% of band).
   // Prior max-w-80 (320px) clamped plaques short of the frame on 1440p+.
-  if (count >= 4) return 'w-[17.2%] min-w-40 max-w-[26rem]'
-  if (count === 2) return 'w-[17.8%] min-w-44 max-w-[28rem]'
-  return 'w-[17.8%] min-w-44 max-w-[28rem]'
+  if (count >= 4) return 'w-[17.6%] min-w-40 max-w-[26rem]'
+  if (count === 2) return 'w-[18.4%] min-w-44 max-w-[28rem]'
+  return 'w-[18.4%] min-w-44 max-w-[28rem]'
 })
 
 /** Plaque strip: bottom inset leaves room for C keys + crest above the teal reroll. */
 const alignedPlaqueStripStyle = computed(() => {
   // Inset = (OVERLAY_BOTTOM 0.762 - PLAQUE_BOTTOM 0.642) / windowHeight 0.584 ≈ 20.5%.
   return {
-    bottom: '20.5%',
-    height: '32%',
+    bottom: '17.5%',
+    height: '34%',
     minHeight: '130px',
     maxHeight: '260px'
   }

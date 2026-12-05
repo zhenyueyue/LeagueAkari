@@ -2,7 +2,7 @@
   <div class="flex min-w-0 flex-col gap-0.5">
     <div
       v-if="card.recommendedItemIds?.length"
-      class="flex h-4.5 min-w-0 items-center gap-1 overflow-hidden text-[10px] leading-none"
+      class="flex h-5 min-w-0 items-center gap-1 overflow-hidden text-[12px] leading-none"
     >
       <span class="shrink-0 font-bold text-amber-200/90">
         {{ t('augmentAdvisor.card.recommendedItems') }}
@@ -11,7 +11,7 @@
         v-for="itemId in card.recommendedItemIds"
         :key="itemId"
         :item-id="itemId"
-        :size="16"
+        :size="18"
       />
       <span class="min-w-0 truncate text-slate-300">
         {{ itemNames }}
@@ -19,7 +19,7 @@
     </div>
     <div
       v-if="card.pairLinks?.length"
-      class="flex h-4.5 min-w-0 items-center gap-1 overflow-hidden text-[10px] leading-none whitespace-nowrap"
+      class="flex h-5 min-w-0 items-center gap-1 overflow-hidden text-[12px] leading-none whitespace-nowrap"
     >
       <span class="shrink-0 font-bold text-cyan-200/90">{{
         t('augmentAdvisor.card.pairsWith')

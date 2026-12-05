@@ -158,6 +158,12 @@ export class AugmentAdvisorController {
 
   /** Exact offers of the current round from the CN Tencent log; null when none / consumed. */
   private _logOffers: TencentLogOffers | null = null
+  /** Wall time of the last pick / UI-dismiss clear; FG must not resurrect older log offers. */
+  private _panelDismissedAt = 0
+  /** Wall time when the current result was published (for OCR confirm deadline). */
+  private _selectionUiArmedAt = 0
+  /** True once OCR matched card titles for the current offer signature. */
+  private _selectionUiOcrConfirmed = false
   private _logPickSuppressUntil = 0
   /** Bumped to drop in-flight publishes after a pick or newer offer round. */
   private _publishSeq = 0
@@ -503,6 +509,10 @@ export class AugmentAdvisorController {
           this._ocrExecutor.resetFrameCache()
           this._context.state.setResult(null)
           this._context.state.setGameForeground(false)
+          this._context.state.setSelectionUiVisible(false)
+          this._panelDismissedAt = Date.now()
+          this._selectionUiArmedAt = 0
+          this._selectionUiOcrConfirmed = false
         }
       }
     )
@@ -612,10 +622,19 @@ export class AugmentAdvisorController {
     // Waiting for FG/OCR here left game-2 remakes blank: OCR scans set FG without calling
     // _onGameBecameForeground, and the FG poller skipped while the OCR timer was armed, so a
     // 693 never became a result before the 694 cleared the stash (see t286u 19:31:59→19:32:25).
+    // Ignore log offers that are not newer than the last panel dismiss (stale replay / FG resurrect).
+    if (this._panelDismissedAt && offers.at < this._panelDismissedAt) {
+      this._context.logger.info(
+        `Tencent log 693 ignored (at=${offers.at} < dismissedAt=${this._panelDismissedAt})`
+      )
+      return
+    }
+
     const fgBefore = this._context.state.gameForeground === true
     this._context.logger.info(
       `Tencent log 693 publishing ${offers.augmentIds.length} offers (fg=${fgBefore})`
     )
+    this._armSelectionUi('tencent-log-693')
     void this._publishLogOffers(offers, mode, this._context.state.championId, [], [], null).catch(
       (error) => this._context.state.setLastError(formatError(error))
     )
@@ -653,7 +672,7 @@ export class AugmentAdvisorController {
     this._logPickSuppressUntil = Date.now() + LOG_PICK_OCR_SUPPRESS_MS
     this._stabilizer.reset()
     this._resetOfferMissTracking()
-    this._clearOffersOnly()
+    this._dismissSelectionUi('tencent-log-694')
   }
 
   private async _publishLogOffers(
@@ -790,10 +809,15 @@ export class AugmentAdvisorController {
 
     const hasResult = Boolean(this._context.state.result?.offers.length)
     const logOffers = this._freshLogOffers()
+    // Never resurrect offers from before the panel was dismissed (pick / UI-gone clear).
+    const canRepublishLog =
+      Boolean(logOffers?.augmentIds.length) &&
+      (!this._panelDismissedAt || logOffers!.at >= this._panelDismissedAt)
     this._context.logger.info(
-      `Augment FG rose: hasResult=${hasResult}; pendingLog=${Boolean(logOffers?.augmentIds.length)}`
+      `Augment FG rose: hasResult=${hasResult}; selectionUi=${this._context.state.selectionUiVisible}; pendingLog=${canRepublishLog}`
     )
-    if (logOffers) {
+    if (canRepublishLog && logOffers) {
+      this._armSelectionUi('fg-rise-log')
       void this._publishLogOffers(logOffers, mode, this._context.state.championId, [], [], null).catch(
         (error) => this._context.state.setLastError(formatError(error))
       )
@@ -803,7 +827,8 @@ export class AugmentAdvisorController {
       this._context.settings.autoOcrEnabled &&
       this._context.state.ocrAvailable &&
       this._ocrExecutor.isSupported()
-    if (ocrUsable) {
+    // Only OCR-scan for a new panel when we still believe cards should be up, or a fresh log is pending.
+    if (ocrUsable && (this._context.state.selectionUiVisible || canRepublishLog)) {
       this._ocrRetriesLeft = Math.max(this._ocrRetriesLeft, 2)
       void this._runOcrScan(mode, this._context.state.championId, false).catch((error) =>
         this._context.state.setLastError(formatError(error))
@@ -952,6 +977,18 @@ export class AugmentAdvisorController {
       return
     }
 
+    // Log-published plaques with no OCR card sighting: the selection UI is probably gone.
+    if (
+      this._context.state.selectionUiVisible &&
+      this._context.state.result?.detectionSource === 'log' &&
+      !this._selectionUiOcrConfirmed &&
+      this._selectionUiArmedAt > 0 &&
+      Date.now() - this._selectionUiArmedAt > 4_000
+    ) {
+      this._dismissSelectionUi('log-unconfirmed-timeout')
+      return
+    }
+
     // Pause OCR loop briefly if direct API offers were recently received.
     if (Date.now() - this._lastApiOffersAt >= 4_000) {
       await this._runOcrScan(mode, this._context.state.championId, false)
@@ -1051,11 +1088,18 @@ export class AugmentAdvisorController {
       // OCR must not lose the whole overlay. Manual trigger accepts 1+ card.
       const columns = countOcrColumns(scan.lines)
 
-      // CN Tencent log offers are exact: publish them whenever this scan runs with the game in
-      // front (foreground already gated above). OCR only improves plaque anchors / names.
+      // CN Tencent log offers are exact: improve anchors when the selection UI is still live.
+      // Do not resurrect a dismissed panel from a stale stash (t290u fig2).
       const logOffers = this._freshLogOffers()
-      if (logOffers) {
+      const logStillLive =
+        Boolean(logOffers?.augmentIds.length) &&
+        this._context.state.selectionUiVisible &&
+        (!this._panelDismissedAt || logOffers!.at >= this._panelDismissedAt)
+      // Require OCR to actually see the card band; otherwise fall through to miss/dismiss.
+      if (logOffers && logStillLive && (validOffers.length > 0 || columns >= 2)) {
         this._resetOfferMissTracking()
+        this._armSelectionUi('ocr+log')
+        this._selectionUiOcrConfirmed = true
         await this._publishLogOffers(
           logOffers,
           mode,
@@ -1089,6 +1133,8 @@ export class AugmentAdvisorController {
       const stableOffers = this._stabilizer
         .update(validOffers, Date.now())
         .map((offer, slotIndex) => ({ ...offer, slotIndex }))
+      this._armSelectionUi('ocr-match')
+      this._selectionUiOcrConfirmed = true
       await this._evaluateAndPublish(mode, championId, 'ocr', stableOffers, scan.bandRect)
       return true
     } catch (error) {
@@ -1134,15 +1180,18 @@ export class AugmentAdvisorController {
           scan.cursorScreenY
         )
       }
-      if (this._offerMissStreak >= OFFER_MISSES_BEFORE_CLEAR) {
+      // Log-sourced plaques must hide as soon as OCR cannot see the card row (t290u fig2).
+      const missLimit =
+        previous.detectionSource === 'log' ? 1 : OFFER_MISSES_BEFORE_CLEAR
+      if (this._offerMissStreak >= missLimit) {
         if (this._pendingPickedId !== null) {
           this._commitAutoPickedAugment(this._pendingPickedId)
         }
         this._resetOfferMissTracking()
         this._stabilizer.reset()
-        // The panel closed: the log offers of this round are used up.
-        this._logOffers = null
-        this._clearOffersOnly()
+        this._dismissSelectionUi(
+          previous.detectionSource === 'log' ? 'ocr-miss-log' : 'ocr-miss'
+        )
       } else {
         this._ocrRetriesLeft = Math.max(this._ocrRetriesLeft, 1)
       }
@@ -1738,6 +1787,28 @@ export class AugmentAdvisorController {
     if (!session) return null
     const self = session.myTeam.find((member) => member.cellId === session.localPlayerCellId)
     return self && self.championId > 0 ? self.championId : null
+  }
+
+  private _dismissSelectionUi(reason: string) {
+    if (this._context.state.selectionUiVisible) {
+      this._context.logger.info(`Augment selection UI dismissed (${reason})`)
+    }
+    this._context.state.setSelectionUiVisible(false)
+    this._panelDismissedAt = Date.now()
+    this._selectionUiArmedAt = 0
+    this._selectionUiOcrConfirmed = false
+    this._logOffers = null
+    this._clearOffersOnly()
+  }
+
+  private _armSelectionUi(reason: string) {
+    this._selectionUiArmedAt = Date.now()
+    this._selectionUiOcrConfirmed = false
+    this._panelDismissedAt = 0
+    if (!this._context.state.selectionUiVisible) {
+      this._context.logger.info(`Augment selection UI armed (${reason})`)
+    }
+    this._context.state.setSelectionUiVisible(true)
   }
 
   private _clearOffersOnly() {

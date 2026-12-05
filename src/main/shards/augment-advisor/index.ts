@@ -101,6 +101,7 @@ export class AugmentAdvisorMain implements IAkariShardInitDispose {
       'ocrAvailable',
       'previewActive',
       'gameForeground',
+      'selectionUiVisible',
       'lastOcrDurationMs',
       'lastError'
     ])

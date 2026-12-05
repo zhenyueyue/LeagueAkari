@@ -355,6 +355,49 @@ describe('AugmentAdvisorController Tencent log source', () => {
   })
 
 
+  it('hides overlay after pick and does not resurrect on FG rise without a new 693', async () => {
+    const { state, controller, emitOffers, emitPick } = withLog([{ lines: OFFER_LINES }])
+    state.setGameForeground(true)
+    state.setOcrAvailable(true)
+    emitOffers([1007, 3081, 2005])
+    await flush()
+    await flush()
+    expect(state.selectionUiVisible).toBe(true)
+    expect(state.result?.offers.length).toBe(3)
+
+    emitPick(0)
+    expect(state.result).toBeNull()
+    expect(state.selectionUiVisible).toBe(false)
+
+    // FG flap must not bring the old plaques back over combat.
+    state.setGameForeground(false)
+    state.setGameForeground(true)
+    ;(controller as any)._onGameBecameForeground()
+    await flush()
+    expect(state.result).toBeNull()
+    expect(state.selectionUiVisible).toBe(false)
+  })
+
+  it('OCR miss clears a log-sourced leftover panel (selection UI gone)', async () => {
+    const { state, controller, emitOffers } = withLog([
+      { lines: [] },
+      { lines: [] }
+    ])
+    state.setGameForeground(true)
+    state.setOcrAvailable(true)
+    emitOffers([1007, 3081, 2005])
+    await flush()
+    await flush()
+    expect(state.selectionUiVisible).toBe(true)
+
+    const cleared = await (controller as any)._runOcrScan('aram_mayhem', null, false)
+    expect(cleared).toBe(false)
+    // One miss is enough for log-sourced results.
+    expect(state.result).toBeNull()
+    expect(state.selectionUiVisible).toBe(false)
+  })
+
+
   it('flushes pending log offers when Mayhem mode engages after a stash', async () => {
     const { state, controller, emitOffers } = withLog([{ lines: OFFER_LINES }])
     state.setActiveMode(null)

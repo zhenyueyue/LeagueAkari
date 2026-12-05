@@ -50,6 +50,11 @@ export class AugmentAdvisorState {
   previewActive = false
   /** Whether the League of Legends game window is currently the foreground window. */
   gameForeground = false
+  /**
+   * True only while we believe the in-game Hextech *card selection UI* is up.
+   * shouldAutoShow requires this so a leftover result cannot float over combat (t290u fig2).
+   */
+  selectionUiVisible = false
   lastOcrDurationMs: number | null = null
   lastError: string | null = null
 
@@ -87,6 +92,10 @@ export class AugmentAdvisorState {
 
   setGameForeground(foreground: boolean) {
     this.gameForeground = foreground
+  }
+
+  setSelectionUiVisible(visible: boolean) {
+    this.selectionUiVisible = visible
   }
 
   setLastOcrDurationMs(durationMs: number | null) {

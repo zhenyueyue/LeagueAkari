@@ -1,3 +1,4 @@
+import { HEXDATA_MINIMUM_GAMES } from '../champion-data/hexdata-hero-items'
 import {
   MAYHEM_TRAP_MIN_GAMES,
   MAYHEM_TRAP_WIN_RATE_GAP,
@@ -26,7 +27,8 @@ import type {
 const ARENA_DEFAULT_BASELINE_PLACEMENT = 4.5
 const ARENA_TRAP_MIN_GAMES = 100
 const ARENA_TRAP_PLACEMENT_GAP = 0.45
-const LOW_SAMPLE_THRESHOLD_MAYHEM = 100
+/** Align with Hexdata 低样本 (<250). */
+const LOW_SAMPLE_THRESHOLD_MAYHEM = HEXDATA_MINIMUM_GAMES
 const LOW_SAMPLE_THRESHOLD_ARENA = 50
 const PRIOR_WEIGHT = 120
 
@@ -671,11 +673,20 @@ export function buildAugmentAdvisorResult(
     }
   })
 
-  // Mark the highest-scoring non-trap card as the primary recommendation.
+  // Primary recommendation: highest HexScore/score among non-traps, preferring non-low-sample
+  // so a tiny-sample spike cannot lead over a high-sample Hexdata pick (site table rules).
   let bestCard: AugmentRecommendationCard | null = null
   for (const card of cards) {
     if (card.score === null || card.trap) continue
-    if (!bestCard || card.score > bestCard.score!) {
+    if (!bestCard) {
+      bestCard = card
+      continue
+    }
+    if (card.lowSample !== bestCard.lowSample) {
+      if (!card.lowSample) bestCard = card
+      continue
+    }
+    if (card.score > bestCard.score!) {
       bestCard = card
     }
   }

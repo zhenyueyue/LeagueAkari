@@ -404,6 +404,7 @@ describe('champion data legacy view model', () => {
           hexScore: 88,
           winRate: 0.6,
           deltaWinRate: 0.05,
+          games: 20,
           rank: 3,
           recommendationLabel: '可选'
         }

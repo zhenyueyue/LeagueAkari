@@ -142,4 +142,49 @@ describe('hexdata authenticated account API parsers', () => {
       hexdataDetailFromAuthenticatedHero({ championId: 157, full: { access: 'denied' } })
     ).toBeNull()
   })
+
+  it('demotes low-sample augments so they cannot lead the HexScore list', () => {
+    const full = {
+      augments: [
+        {
+          augmentId: '1',
+          hexScore: 99,
+          pickRate: 0.01,
+          games: 40,
+          wins: 30,
+          winRate: 0.75
+        },
+        {
+          augmentId: '2',
+          hexScore: 83,
+          pickRate: 0.2,
+          games: 5481,
+          wins: 3000,
+          winRate: 0.55
+        },
+        {
+          augmentId: '3',
+          hexScore: 88,
+          pickRate: 0.05,
+          games: 400,
+          wins: 240,
+          winRate: 0.6
+        }
+      ],
+      items: [],
+      terminalItemTrios: [],
+      summonerSpellPairs: []
+    }
+    const detail = hexdataDetailFromAuthenticatedHero({ championId: 86, full })
+    const adapted = adaptHexdataDetails(detail!, {
+      patch: '16.23',
+      dataDate: '2026-12-07',
+      buildId: null,
+      attribution: 'Hexdata',
+      site: 'https://hexdata.com.cn'
+    })
+    expect(adapted.sections.augments?.map((row) => row.augmentId)).toEqual([3, 2, 1])
+    expect(adapted.sections.augments?.map((row) => row.performanceScore)).toEqual([88, 83, 99])
+  })
+
 })

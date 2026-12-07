@@ -4,7 +4,9 @@ import fixture from './__fixtures__/hexdata-hero-augment-items-157.json'
 import { adaptHexdataDetails, hexdataDetailFromHeroAugmentItems } from './hexdata'
 import {
   approximateHexScore,
+  compareHexdataAugmentRows,
   hexdataRecommendationLabel,
+  isHexdataLowSample,
   parseHexdataHeroAugmentItems
 } from './hexdata-hero-items'
 
@@ -61,5 +63,17 @@ describe('hexdata hero-augment-items', () => {
     expect(approximateHexScore(0.72, 0.58, 300_000)).toBeGreaterThan(90)
     expect(hexdataRecommendationLabel(0.05, '高')).toBe('强推')
     expect(hexdataRecommendationLabel(-0.08, '高')).toBe('避坑')
+  })
+
+  it('demotes 低样本 (<250 games) below high-sample HexScore rows', () => {
+    expect(isHexdataLowSample(249)).toBe(true)
+    expect(isHexdataLowSample(250)).toBe(false)
+    expect(isHexdataLowSample(null)).toBe(false)
+
+    const tinyStrong = { hexScore: 99, games: 40, winRate: 0.8 }
+    const solid = { hexScore: 83, games: 5481, winRate: 0.58 }
+    const mid = { hexScore: 90, games: 400, winRate: 0.62 }
+    const ordered = [tinyStrong, solid, mid].sort(compareHexdataAugmentRows)
+    expect(ordered.map((row) => row.hexScore)).toEqual([90, 83, 99])
   })
 })

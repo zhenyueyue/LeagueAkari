@@ -111,6 +111,11 @@ function asId(value: unknown): number | null {
  * 60, and anything under 250 games is capped at 84.9. Slot-stage HexScore from
  * `/data/heroes/{id}.json` is login-walled; this matches overall 优先拿 ordering.
  */
+/** Hexdata SPA: below this many games the row is 低样本 (reference only). */
+export const HEXDATA_MINIMUM_GAMES = 250
+/** Hexdata SPA: at/above this many games the row is 高样本. */
+export const HEXDATA_HIGH_GAMES = 1000
+
 export function approximateHexScore(
   winRate: number,
   baselineWinRate: number,
@@ -123,20 +128,42 @@ export function approximateHexScore(
   const raw = 60 + Math.sign(adjusted) * (magnitude / Math.log1p(15)) * 40
   const weight = Math.min(1, Math.log1p(Math.max(0, games)) / Math.log1p(250_000))
   let score = 60 + (raw - 60) * weight
-  if (games < 250) score = Math.min(score, 84.9)
+  if (games < HEXDATA_MINIMUM_GAMES) score = Math.min(score, 84.9)
   return Math.max(0, Math.min(100, Number(score.toFixed(1))))
 }
 
 export function hexdataSampleTier(
   games: number,
   thresholds: { minimumGames: number; highGames: number } = {
-    minimumGames: 250,
-    highGames: 1000
+    minimumGames: HEXDATA_MINIMUM_GAMES,
+    highGames: HEXDATA_HIGH_GAMES
   }
 ): '高' | '中' | '低' {
   if (games >= thresholds.highGames) return '高'
   if (games >= thresholds.minimumGames) return '中'
   return '低'
+}
+
+/** True when Hexdata would mark the row 低样本 (<250 games). Null/unknown games are not demoted. */
+export function isHexdataLowSample(games: number | null | undefined): boolean {
+  return typeof games === 'number' && Number.isFinite(games) && games < HEXDATA_MINIMUM_GAMES
+}
+
+/**
+ * Hero 强化符文 table order: keep 低样本 from topping the list, then HexScore descending
+ * (fallback winRate). Does not invent a score — only orders rows that already have one.
+ */
+export function compareHexdataAugmentRows(
+  left: { hexScore?: number | null; winRate?: number | null; games?: number | null },
+  right: { hexScore?: number | null; winRate?: number | null; games?: number | null }
+): number {
+  const leftLow = isHexdataLowSample(left.games)
+  const rightLow = isHexdataLowSample(right.games)
+  if (leftLow !== rightLow) return leftLow ? 1 : -1
+  const leftScore = left.hexScore ?? left.winRate ?? -1
+  const rightScore = right.hexScore ?? right.winRate ?? -1
+  if (rightScore !== leftScore) return rightScore - leftScore
+  return (right.games ?? -1) - (left.games ?? -1)
 }
 
 /** Same label rules the SPA uses for 优先拿 / 谨慎拿 rows. */

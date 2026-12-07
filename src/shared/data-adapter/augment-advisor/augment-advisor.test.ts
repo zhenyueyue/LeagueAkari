@@ -266,6 +266,68 @@ describe('augment-advisor scorer', () => {
   })
 
 
+
+  it('prefers a high-sample HexScore card over a tiny-sample spike for recommended', () => {
+    const details = makeDetails('aram_mayhem', [
+      {
+        augmentId: 101,
+        tier: 1,
+        rank: 1,
+        rankChange: 0,
+        performanceScore: 99,
+        popularity: 0.01,
+        bestChampionIds: [],
+        performance: {
+          games: 40,
+          wins: 32,
+          winRate: 0.8,
+          pickRate: 0.01,
+          rank: 1,
+          averagePlacement: null,
+          firstPlaceRate: null
+        }
+      },
+      {
+        augmentId: 102,
+        tier: 2,
+        rank: 2,
+        rankChange: 0,
+        performanceScore: 83,
+        popularity: 0.2,
+        bestChampionIds: [],
+        performance: {
+          games: 5481,
+          wins: 3000,
+          winRate: 0.55,
+          pickRate: 0.2,
+          rank: 2,
+          averagePlacement: null,
+          firstPlaceRate: null
+        }
+      }
+    ])
+
+    const result = buildAugmentAdvisorResult({
+      mode: 'aram_mayhem',
+      championId: 222,
+      detectionSource: 'log',
+      offers: [
+        { slotIndex: 0, augmentId: 101 },
+        { slotIndex: 1, augmentId: 102 }
+      ],
+      details,
+      source: 'hexdata',
+      catalogById: CATALOG_BY_ID
+    })
+
+    expect(result.offers[0].lowSample).toBe(true)
+    expect(result.offers[0].score).toBe(99)
+    expect(result.offers[0].recommended).toBe(false)
+    expect(result.offers[1].lowSample).toBe(false)
+    expect(result.offers[1].score).toBe(83)
+    expect(result.offers[1].recommended).toBe(true)
+  })
+
   it('uses Hexdata per-round stage HexScore for scoring and suppresses reroll when one card is strong', () => {
     const details = makeDetails('aram_mayhem', [
       {

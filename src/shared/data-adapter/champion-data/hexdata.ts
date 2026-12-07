@@ -9,6 +9,7 @@ import type {
 } from './types'
 import {
   type HexdataDerivedAugment,
+  compareHexdataAugmentRows,
   parseHexdataHeroAugmentItems
 } from './hexdata-hero-items'
 
@@ -333,9 +334,7 @@ export function adaptHexdataOverview(input: {
   const champions = [...input.champions].sort(
     (left, right) => (right.winRate ?? -1) - (left.winRate ?? -1)
   )
-  const augments = [...input.augments].sort(
-    (left, right) => (right.hexScore ?? right.winRate ?? -1) - (left.hexScore ?? left.winRate ?? -1)
-  )
+  const augments = [...input.augments].sort(compareHexdataAugmentRows)
   return {
     metadata: metadata(input.meta),
     sections: {
@@ -473,9 +472,7 @@ export function adaptHexdataDetails(
     })
   }
 
-  const augments = [...detail.augments].sort(
-    (left, right) => (right.hexScore ?? right.winRate ?? -1) - (left.hexScore ?? left.winRate ?? -1)
-  )
+  const augments = [...detail.augments].sort(compareHexdataAugmentRows)
 
   return {
     metadata: metadata(meta),

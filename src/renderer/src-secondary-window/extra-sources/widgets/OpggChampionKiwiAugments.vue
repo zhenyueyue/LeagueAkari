@@ -126,6 +126,7 @@ import {
   type AugmentRarity,
   useAkariResourceProvider
 } from '@renderer-shared/providers/akari-resource'
+import { compareHexdataAugmentRows } from '@shared/data-adapter/champion-data'
 import { OpggAramMayhemChampionAugmentItem } from '@shared/types/opgg-legacy'
 import { ArrowSort16Filled } from '@vicons/fluent'
 import { useTranslation } from 'i18next-vue'
@@ -207,6 +208,25 @@ const sortAugments = (items: KiwiAugmentWithRarity[]) => {
 
   if (augmentSort.value === 'popular') {
     return items.toSorted((a, b) => b.popular - a.popular)
+  }
+
+  // Default: match Hexdata hero 强化符文 table (HexScore desc, 低样本 demoted).
+  // Sources without HexScore keep the previous tier ordering.
+  if (items.some((item) => item.hexScore != null)) {
+    return items.toSorted((a, b) =>
+      compareHexdataAugmentRows(
+        {
+          hexScore: a.hexScore ?? a.performance,
+          winRate: a.winRate,
+          games: a.games
+        },
+        {
+          hexScore: b.hexScore ?? b.performance,
+          winRate: b.winRate,
+          games: b.games
+        }
+      )
+    )
   }
 
   return items.toSorted((a, b) => (a.tier ?? Infinity) - (b.tier ?? Infinity))

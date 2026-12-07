@@ -378,6 +378,7 @@ export function toOpggMayhemAugmentsViewModel(
         })(),
         winRate,
         deltaWinRate,
+        games: item.performance.games,
         hexScore: item.performanceScore,
         rank: item.rank ?? item.performance.rank,
         recommendationLabel:

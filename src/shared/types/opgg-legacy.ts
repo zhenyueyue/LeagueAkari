@@ -338,6 +338,8 @@ export interface OpggAramMayhemChampionAugmentItem {
   winRate?: number | null
   /** Win-rate delta vs champion baseline (海克斯收益). */
   deltaWinRate?: number | null
+  /** Sample games for this augment on the champion (Hexdata 搭配场次). */
+  games?: number | null
   /** 1-based HexScore / performance rank on that champion. */
   rank?: number | null
   /** Hexdata-style label such as 强推 / 避坑. */

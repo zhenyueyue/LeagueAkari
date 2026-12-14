@@ -3,7 +3,8 @@ import { z } from 'zod'
 
 import { AkariProtocolMain } from '../akari-protocol'
 import { AppCommonMain } from '../app-common'
-import { AugmentAdvisorMain } from '../augment-advisor'
+import type { AugmentAdvisorMain } from '../augment-advisor'
+import { AUGMENT_ADVISOR_MAIN_NAMESPACE } from '../augment-advisor/context'
 import { GameClientMain } from '../game-client'
 import { AkariIpcMain } from '../ipc'
 import { KeyboardShortcutsMain } from '../keyboard-shortcuts'
@@ -50,7 +51,6 @@ export class WindowManagerMain implements IAkariShardInitDispose {
     private readonly _protocol: AkariProtocolMain,
     private readonly _keyboardShortcuts: KeyboardShortcutsMain,
     private readonly _appCommon: AppCommonMain,
-    private readonly _augmentAdvisor: AugmentAdvisorMain,
     private readonly _gameClient: GameClientMain,
     private readonly _selfUpdate: SelfUpdateMain
   ) {
@@ -83,12 +83,19 @@ export class WindowManagerMain implements IAkariShardInitDispose {
   }
 
   getContext(): WindowManagerMainContext {
+    const shared = this._shared
+
     return {
       namespace: WindowManagerMain.id,
       windowManagerClass: WindowManagerMain,
       appCommon: this._appCommon,
-      augmentAdvisor: this._augmentAdvisor,
       windowManager: this,
+      // Resolved lazily: augment-advisor depends on champion-data, which depends on this shard, so a
+      // constructor dependency here would be an initialization cycle. The overlay only reads the
+      // advisor at runtime, after every shard has been constructed.
+      get augmentAdvisor(): AugmentAdvisorMain {
+        return shared.manager.getInstance(AUGMENT_ADVISOR_MAIN_NAMESPACE) as AugmentAdvisorMain
+      },
       ipc: this._ipc,
       settingService: this._settingService,
       settingFactory: this._settingFactory,

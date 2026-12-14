@@ -23,6 +23,19 @@ describe('ChampionDataMain dependency wiring', () => {
     )
   })
 
+  it('window-manager does not construct-depend on augment-advisor (no init cycle)', () => {
+    // window-manager-main -> augment-advisor-main -> champion-data-main -> window-manager-main
+    // made AkariManager throw "Circular dependency detected". The overlay window only reads the
+    // advisor at runtime, so window-manager resolves it lazily through the manager instead.
+    const wm = readFileSync(path.join(__dirname, '..', 'window-manager', 'index.ts'), 'utf8')
+    const ctor = wm.slice(wm.indexOf('  constructor('))
+    const params = ctor.slice(0, ctor.indexOf(') {'))
+
+    expect(params).not.toMatch(/AugmentAdvisorMain/)
+    expect(wm).not.toMatch(/^import \{[^}]*\bAugmentAdvisorMain\b[^}]*\} from '\.\.\/augment-advisor'/m)
+    expect(wm).toMatch(/get augmentAdvisor\(\)/)
+  })
+
   it('does not import WindowManagerMain as a runtime value', () => {
     expect(source).not.toMatch(/^import \{[^}]*\bWindowManagerMain\b[^}]*\} from '\.\.\/window-manager'/m)
   })

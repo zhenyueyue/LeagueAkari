@@ -134,6 +134,8 @@ export class AugmentAdvisorController {
   private _ocrTimer: ReturnType<typeof setTimeout> | null = null
   private _polling = false
   private _ocrScanning = false
+  /** True after stop(); guards the background OCR availability check. */
+  private _stopped = false
   private _lastApiOffersAt = 0
   private _lastPublishedSignature = ''
   private _publishedAnchors: number[] = []
@@ -190,15 +192,40 @@ export class AugmentAdvisorController {
   }
 
   async start() {
+    this._stopped = false
     this._setupShortcuts()
     this._watchSettings()
     this._watchTencentLog()
-    await this._checkOcrAvailability()
+    // Do not block shard init (and therefore main-window creation) on the PowerShell OCR ping.
+    void this._runOcrAvailabilityCheck()
     this._startPolling()
     this._startForegroundPolling()
   }
 
+  private async _runOcrAvailabilityCheck() {
+    try {
+      await this._checkOcrAvailability()
+    } catch (error) {
+      this._context.logger.warn(
+        `Augment advisor OCR availability check failed: ${formatError(error)}`
+      )
+      return
+    }
+    if (this._stopped) return
+    if (!this._context.state.ocrAvailable) return
+
+    // The live-client poll would otherwise start the OCR loop only on its next tick (or later,
+    // when an API offer made it return early).
+    this._ensureOcrLoop()
+    if (this._context.settings.enabled && this._context.state.activeMode) {
+      void this._probeForegroundNow('ocr-available', {
+        uncached: this._context.state.gameForeground !== true
+      })
+    }
+  }
+
   stop() {
+    this._stopped = true
     if (this._pollTimer) {
       clearInterval(this._pollTimer)
       this._pollTimer = null
@@ -712,10 +739,13 @@ export class AugmentAdvisorController {
 
   private async _checkOcrAvailability() {
     if (!this._ocrExecutor.isSupported()) {
+      if (this._stopped) return
       this._context.state.setOcrAvailable(false)
       return
     }
     const available = await this._ocrExecutor.checkAvailability()
+    // A late result after stop()/dispose must not touch state (dispose already killed the worker).
+    if (this._stopped) return
     this._context.state.setOcrAvailable(available)
     this._context.logger.info(`Augment advisor Windows OCR available: ${available}`)
   }

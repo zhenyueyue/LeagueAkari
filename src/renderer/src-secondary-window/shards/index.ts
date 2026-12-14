@@ -7,6 +7,7 @@ import { AugmentAdvisorRenderer } from '@renderer-shared/shards/augment-advisor'
 import { AutoChampConfigRenderer } from '@renderer-shared/shards/auto-champ-config'
 import { AutoGameflowRenderer } from '@renderer-shared/shards/auto-gameflow'
 import { AutoSelectRenderer } from '@renderer-shared/shards/auto-select'
+import { ChampionDataAutomationRenderer } from '@renderer-shared/shards/champion-data-automation'
 import { ExtraAssetsRenderer } from '@renderer-shared/shards/extra-assets'
 import { FeatureGatingRenderer } from '@renderer-shared/shards/feature-gating'
 import { AkariIpcRenderer } from '@renderer-shared/shards/ipc'
@@ -32,6 +33,7 @@ manager.use(AugmentAdvisorRenderer)
 manager.use(AutoChampConfigRenderer)
 manager.use(AutoGameflowRenderer)
 manager.use(AutoSelectRenderer)
+manager.use(ChampionDataAutomationRenderer)
 manager.use(ExtraAssetsRenderer, { subscribeAramBalance: true })
 manager.use(ChampionDataRenderer)
 manager.use(FeatureGatingRenderer)

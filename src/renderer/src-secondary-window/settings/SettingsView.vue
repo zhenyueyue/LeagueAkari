@@ -19,7 +19,7 @@
       <div
         role="heading"
         aria-level="1"
-        class="text-xl leading-7 font-bold text-black/85 dark:text-white/90"
+        class="text-la-fg/85 dark:text-la-fg/90 text-xl leading-7 font-bold"
       >
         {{ t('secondaryWindow.settings') }}
       </div>
@@ -31,9 +31,19 @@
             target-id="multi-window.secondary.enabled"
             :label="t('settings.multiWindow.secondaryWindow.enabled.label')"
             :description="t('settings.multiWindow.secondaryWindow.enabled.description')"
-            :value="windowStore.settings.enabled"
-          />
+          >
+            <span class="text-la-fg/60 text-[13px] whitespace-nowrap">
+              {{
+                t(
+                  windowStore.settings.enabled
+                    ? 'settings.navigation.enabled'
+                    : 'settings.navigation.disabled'
+                )
+              }}
+            </span>
+          </SettingsNavigationRow>
           <SettingsRow
+            :setting-id="AUTO_RUNES_TARGET_ID"
             :label="t('opgg.automation.enabled')"
             :label-description="t('opgg.automation.description')"
           >
@@ -131,7 +141,10 @@
 </template>
 
 <script setup lang="ts">
-import { FLASH_POSITION_TARGET_ID } from '@renderer-shared/components/settings-navigation/targets/secondary-window'
+import {
+  AUTO_RUNES_TARGET_ID,
+  FLASH_POSITION_TARGET_ID
+} from '@renderer-shared/components/settings-navigation/targets/secondary-window'
 import SettingsNavigationRow from '@secondary-window/components/SettingsNavigationRow.vue'
 import SettingsRow from '@renderer-shared/components/settings-navigation/SettingsRow.vue'
 import SettingsSection from '@renderer-shared/components/settings-navigation/SettingsSection.vue'

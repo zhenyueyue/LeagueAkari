@@ -76,9 +76,7 @@
       >
         <div v-if="source === 'opgg'" class="flex w-full gap-2">
           <div class="flex min-w-0 flex-1 flex-col gap-1">
-            <span class="text-xs text-black/55 dark:text-white/55">{{
-              t('opgg.filters.region')
-            }}</span>
+            <span class="text-la-fg/55 text-xs">{{ t('opgg.filters.region') }}</span>
             <OpggRegionSelect
               :disabled="savingAutomation"
               :value="automation.opgg.region"
@@ -91,9 +89,7 @@
             />
           </div>
           <div class="flex min-w-0 flex-1 flex-col gap-1">
-            <span class="text-xs text-black/55 dark:text-white/55">{{
-              t('opgg.filters.rankTier')
-            }}</span>
+            <span class="text-la-fg/55 text-xs">{{ t('opgg.filters.rankTier') }}</span>
             <OpggTierSelect
               :disabled="savingAutomation"
               :value="automation.opgg.tier"
@@ -107,7 +103,7 @@
           </div>
         </div>
         <div v-else-if="source === 'qq101'" class="flex w-full flex-col gap-1">
-          <span class="text-xs text-black/55 dark:text-white/55">{{ t('qq101.tier') }}</span>
+          <span class="text-la-fg/55 text-xs">{{ t('qq101.tier') }}</span>
           <Qq101TierSelect
             :disabled="savingAutomation"
             :value="automation.qq101.tier"

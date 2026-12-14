@@ -1,5 +1,6 @@
 import {
   CHAMPION_DATA_SOURCE_ORDER,
+  type ChampionDataSourceId,
   type ChampionDataSourcePreferences
 } from '@shared/types/champion-data'
 import { z } from 'zod'
@@ -23,6 +24,20 @@ export function createChampionDataSourcePreferences(): ChampionDataSourcePrefere
     },
     defaultSource: 'opgg'
   }
+}
+
+export function getChampionDataSourceStates(
+  preferences: ChampionDataSourcePreferences,
+  availability: Record<ChampionDataSourceId, { enabled: boolean }>
+) {
+  const sourceState = (id: ChampionDataSourceId) => {
+    const visible = availability[id].enabled
+    const enabled = preferences.enabled[id]
+
+    return { visible, enabled, canRequest: visible && enabled }
+  }
+
+  return { opgg: sourceState('opgg'), qq101: sourceState('qq101') }
 }
 
 export const championDataSourcePreferencesSchema = z.object({

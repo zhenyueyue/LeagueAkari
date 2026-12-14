@@ -39,12 +39,9 @@ import App from './App.vue'
 const appCommonStore = useAppCommonStore()
 const akariResourceProvider = createAkariResourceProvider()
 
-const themeOverrides = computed(() => getNaiveUiThemeOverrides(appCommonStore.themeId))
+const themeOverrides = computed(() => getNaiveUiThemeOverrides(appCommonStore.resolvedTheme.palette))
 const naiveUiLocale = computed(() => getNaiveUiLocale(appCommonStore.settings.locale))
 const naiveUiTheme = computed(() => getNaiveUiTheme(appCommonStore.colorTheme))
 
-useColorThemeAttr(
-  () => appCommonStore.colorTheme,
-  () => appCommonStore.themeId
-)
+useColorThemeAttr(() => appCommonStore.resolvedTheme)
 </script>

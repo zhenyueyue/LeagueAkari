@@ -22,7 +22,6 @@ import {
   OPGG_TIER_FILTERS
 } from '@shared/types/opgg'
 import { app } from 'electron'
-import { makeAutoObservable } from 'mobx'
 import path from 'node:path'
 import * as rax from 'retry-axios'
 import { z } from 'zod'
@@ -38,6 +37,7 @@ import { NetworkMain } from '../network'
 import { closeResponseStreamBeforeRetry } from '../network/axios-client'
 import { SettingFactoryMain } from '../setting-factory'
 import type { SetterSettingService } from '../setting-factory/setter-setting-service'
+import { WindowManagerMain } from '../window-manager'
 import {
   CHAMPION_DATA_ARAMKIT_FEATURE_GATE,
   CHAMPION_DATA_ARAMMETA_FEATURE_GATE,
@@ -47,6 +47,7 @@ import {
   CHAMPION_DATA_OPGG_FEATURE_GATE,
   CHAMPION_DATA_OPGG_NAMESPACE,
   CHAMPION_DATA_QQ101_FEATURE_GATE,
+  CHAMPION_DATA_QQ101_NAMESPACE,
   type ChampionDataMainContext
 } from './context'
 import { ChampionDataIpcHandlers } from './ipc-handlers'
@@ -75,10 +76,7 @@ export class ChampionDataMain implements IAkariShardInitDispose {
   static id = CHAMPION_DATA_MAIN_NAMESPACE
 
   public readonly settings = new ChampionDataSettings()
-  public readonly state = new ChampionDataState()
-  public readonly opgg = makeAutoObservable({ enabled: true })
-  public readonly qq101 = makeAutoObservable({ enabled: true })
-  private readonly _protocolController: ChampionDataProtocolController
+  public readonly state: ChampionDataState
 
   private readonly _logger: AkariLogger
   private readonly _settingService: SetterSettingService<ChampionDataSettings>
@@ -89,6 +87,7 @@ export class ChampionDataMain implements IAkariShardInitDispose {
   private readonly _augmentOffers: MayhemAugmentOfferController
   private readonly _haidoubangApi: HaidoubangHttpApiAxiosHelper
   private readonly _hexdataApi: HexdataHttpApiAxiosHelper
+  private readonly _protocolController: ChampionDataProtocolController
 
   constructor(
     private readonly _network: NetworkMain,
@@ -99,8 +98,11 @@ export class ChampionDataMain implements IAkariShardInitDispose {
     private readonly _leagueClient: LeagueClientMain,
     loggerFactory: LoggerFactoryMain,
     private readonly _mobxUtils: MobxUtilsMain,
-    settingFactory: SettingFactoryMain
+    settingFactory: SettingFactoryMain,
+    windowManager: WindowManagerMain
   ) {
+    this.state = new ChampionDataState(this.settings, windowManager.secondaryWindow)
+
     this._logger = loggerFactory.create(ChampionDataMain.id)
     this._settingService = settingFactory.register(
       ChampionDataMain.id,
@@ -241,6 +243,7 @@ export class ChampionDataMain implements IAkariShardInitDispose {
 
   async onInit() {
     await this._settingService.applyToState()
+    this._watchFeatureGates()
 
     this._mobxUtils.propSync(ChampionDataMain.id, 'settings', this.settings, [
       'automation',
@@ -252,16 +255,20 @@ export class ChampionDataMain implements IAkariShardInitDispose {
       'mayhemAugmentHintEnabled',
       'hexdataSessionCookie'
     ])
-    this._mobxUtils.propSync(CHAMPION_DATA_OPGG_NAMESPACE, 'state', this.opgg, ['enabled'])
-    this._mobxUtils.propSync(ChampionDataMain.id + '/qq101', 'state', this.qq101, ['enabled'])
+    this._mobxUtils.propSync(CHAMPION_DATA_OPGG_NAMESPACE, 'state', this.state.opgg, 'enabled')
+    this._mobxUtils.propSync(CHAMPION_DATA_QQ101_NAMESPACE, 'state', this.state.qq101, 'enabled')
     this._mobxUtils.propSync(ChampionDataMain.id, 'state', this.state, [
       'availability',
       'lastEffectiveSource',
       'lastFallbackReason',
       'mayhemAugmentOffers'
     ])
-
-    this._watchFeatureGates()
+    this._mobxUtils.propSync(
+      ChampionDataMain.id,
+      'automationStatus',
+      this.state,
+      'canAutoApplyRunes'
+    )
 
     this._mobxUtils.reaction(
       () => this.settings.hexdataSessionCookie,
@@ -353,8 +360,8 @@ export class ChampionDataMain implements IAkariShardInitDispose {
         () => this._featureGating.getEvaluation(gate, true),
         (evaluation) => {
           const enabled = isChampionDataSourceAllowed(evaluation)
-          if (source === 'opgg') this.opgg.enabled = enabled
-          if (source === 'qq101') this.qq101.enabled = enabled
+          if (source === 'opgg') this.state.opgg.enabled = enabled
+          if (source === 'qq101') this.state.qq101.enabled = enabled
           this.state.setAvailability({
             preferredSource: this.settings.preferredSource,
             sources: {

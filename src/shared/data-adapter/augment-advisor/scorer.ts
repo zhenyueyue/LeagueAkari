@@ -169,13 +169,11 @@ export function currentAugmentOfferStage(selectedAugmentIds: readonly number[]) 
   return Math.min(6, Math.max(1, selectedAugmentIds.length + 1))
 }
 
-/** Prefer Hexdata per-round HexScore for this offer stage; fall back to overall performanceScore. */
-export function resolveAugmentPerformanceScore(
-  augment: ChampionAugment,
-  offerStage: number
-): number | null {
-  const staged = augment.stageScores?.[offerStage]
-  if (typeof staged === 'number' && Number.isFinite(staged) && staged > 0) return staged
+/**
+ * Overall HexScore / performanceScore (网站「全局」总分). Per-round `stageScores` are ignored
+ * for overlay scoring, grade, and 最佳推荐 (t311u).
+ */
+export function resolveAugmentPerformanceScore(augment: ChampionAugment): number | null {
   if (
     augment.performanceScore !== null &&
     Number.isFinite(augment.performanceScore) &&
@@ -550,24 +548,15 @@ export function buildAugmentAdvisorResult(
     augmentMap.set(item.augmentId, item)
   }
 
-  const offerStage = currentAugmentOfferStage(selectedAugmentIds)
-
   const cards: AugmentRecommendationCard[] = input.offers.map((offer) => {
     const primaryAugment = augmentMap.get(offer.augmentId)
     const rawAugment = primaryAugment ?? offer.fallbackAugment ?? undefined
+    // Overall HexScore only (网站「全局」总分). Do not swap in per-round stageScores / stageStats
+    // for score, grade, win rate, or games (t311u).
     const augment = rawAugment
       ? {
           ...rawAugment,
-          performanceScore: resolveAugmentPerformanceScore(rawAugment, offerStage),
-          performance: (() => {
-            const stageStat = rawAugment.stageStats?.find((item) => item.stage === offerStage)
-            if (!stageStat) return rawAugment.performance
-            return {
-              ...rawAugment.performance,
-              ...(stageStat.winRate !== null ? { winRate: stageStat.winRate } : {}),
-              ...(stageStat.games !== null ? { games: stageStat.games } : {})
-            }
-          })()
+          performanceScore: resolveAugmentPerformanceScore(rawAugment)
         }
       : undefined
     const cardSource = primaryAugment ? input.source : (offer.fallbackSource ?? input.source)
@@ -673,20 +662,12 @@ export function buildAugmentAdvisorResult(
     }
   })
 
-  // Primary recommendation: highest HexScore/score among non-traps, preferring non-low-sample
-  // so a tiny-sample spike cannot lead over a high-sample Hexdata pick (site table rules).
+  // Primary recommendation: highest overall HexScore/score among non-traps.
+  // Low-sample is display-only and must not demote a higher overall score (t311u).
   let bestCard: AugmentRecommendationCard | null = null
   for (const card of cards) {
     if (card.score === null || card.trap) continue
-    if (!bestCard) {
-      bestCard = card
-      continue
-    }
-    if (card.lowSample !== bestCard.lowSample) {
-      if (!card.lowSample) bestCard = card
-      continue
-    }
-    if (card.score > bestCard.score!) {
+    if (!bestCard || card.score > bestCard.score!) {
       bestCard = card
     }
   }

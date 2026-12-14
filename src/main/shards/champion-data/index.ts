@@ -1,4 +1,4 @@
-import { IAkariShardInitDispose, Shard } from '@shared/akari-shard'
+import { Dep, IAkariShardInitDispose, Shard } from '@shared/akari-shard'
 import { AramKitHttpApiAxiosHelper } from '@shared/http-api-axios-helper/aramkit'
 import { ArammetaHttpApiAxiosHelper } from '@shared/http-api-axios-helper/arammeta'
 import { ArammetaFileCache } from '@shared/http-api-axios-helper/arammeta/cache'
@@ -37,7 +37,8 @@ import { NetworkMain } from '../network'
 import { closeResponseStreamBeforeRetry } from '../network/axios-client'
 import { SettingFactoryMain } from '../setting-factory'
 import type { SetterSettingService } from '../setting-factory/setter-setting-service'
-import { WindowManagerMain } from '../window-manager'
+import type { WindowManagerMain } from '../window-manager'
+import { WINDOW_MANAGER_MAIN_NAMESPACE } from '../window-manager/context'
 import {
   CHAMPION_DATA_ARAMKIT_FEATURE_GATE,
   CHAMPION_DATA_ARAMMETA_FEATURE_GATE,
@@ -99,7 +100,10 @@ export class ChampionDataMain implements IAkariShardInitDispose {
     loggerFactory: LoggerFactoryMain,
     private readonly _mobxUtils: MobxUtilsMain,
     settingFactory: SettingFactoryMain,
-    windowManager: WindowManagerMain
+    // Declared by id: window-manager -> augment-advisor -> champion-data is an import cycle, so the
+    // bundled build can evaluate this module before WindowManagerMain exists and emit Object
+    // instead of the class in design:paramtypes, leaving this argument undefined.
+    @Dep(WINDOW_MANAGER_MAIN_NAMESPACE) windowManager: WindowManagerMain
   ) {
     this.state = new ChampionDataState(this.settings, windowManager.secondaryWindow)
 
